@@ -43,7 +43,7 @@ st.markdown(
         --primary: #176B87;
         --primary-light: #E8F3F7;
         --accent: #38A3A5;
-        --background: #F5F8FA;
+        --background: #FFFFFF;
         --surface: #FFFFFF;
         --border: #E2E9ED;
         --text: #20313B;
@@ -461,6 +461,8 @@ def vergleiche_als_dataframe(vergleich_daten):
                 "Status": "OK",
                 "Ausbeute (%)": finde_wert(k, ["ausbeute", "ausbeute_gesamt_pct"]),
                 "Produkt-TDS (mg/L)": finde_wert(k, ["tds_produkt", "produkt_tds_mg_l"]),
+                "TDS-Rückhalt (%)": k.get("rueckhalt_gesamt"),
+                "Sulfat-Rückhalt (%)": k.get("rueckhalt_so4_gesamt"),
                 "Spez. Energie (kWh/m³)": finde_wert(
                     k, ["sec_kwh_m3", "spez_energie_kwh_m3", "sec"]
                 )
@@ -941,10 +943,13 @@ with tab_vergleich:
     if not vergleich_df.empty:
         vergleich_anzeige = format_dataframe(
             vergleich_df,
-            ["Ausbeute (%)", "Produkt-TDS (mg/L)", "Spez. Energie (kWh/m³)", "Stromkosten (€/m³)"],
+            ["Ausbeute (%)", "Produkt-TDS (mg/L)", "TDS-Rückhalt (%)",
+             "Sulfat-Rückhalt (%)", "Spez. Energie (kWh/m³)", "Stromkosten (€/m³)"],
             stellen=2,
         )
         st.dataframe(vergleich_anzeige, width="stretch", hide_index=True)
+        st.caption("Gesamtrückhalt vom Rohwasser bis zum gemischten Produktwasser. "
+                   "Bei 0 mg/L im Rohwasser ist der jeweilige Rückhalt nicht definiert (–).")
         var_fig = baue_varianten_chart(vergleich_df)
         if var_fig is not None:
             st.plotly_chart(var_fig, width="stretch")
