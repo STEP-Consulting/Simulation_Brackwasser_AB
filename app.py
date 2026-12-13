@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Streamlit-App: Brackwasser-Aufbereitung
+Streamlit-App: Brackwasserentsalzung
 
 Benötigte Dateien:
     app.py
@@ -28,7 +28,7 @@ import simulation as sim
 # ============================================================
 
 st.set_page_config(
-    page_title="Brackwasser-Aufbereitung",
+    page_title="Brackwasserentsalzung",
     page_icon="🌊",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -70,8 +70,6 @@ st.markdown(
 .page-header h1 {color:#153b50;font-size:1.9rem;letter-spacing:-.03em;padding:4px 0}
 .page-header small {color:#146e71;letter-spacing:.11em;font-weight:700}
 
-    .svg-card {background:white; border-radius:12px; overflow-x:auto;}
-    .svg-card svg {display:block; width:100%; height:auto;}
     
     @media (max-width: 768px) {
         .block-container {
@@ -113,7 +111,7 @@ def check_password():
         return True
 
     soll = hole_passwort()
-    st.title("Brackwasser-Aufbereitung")
+    st.title("Brackwasserentsalzung")
     st.subheader("Passwortgeschützter Bereich")
 
     if not soll:
@@ -168,102 +166,123 @@ def _safe_float(value, default=0.0):
 
 
 def prozess_svg(res):
-    """Alle Stromwerte stammen direkt aus der Bilanz der aktiven Variante."""
+    """Klassisches Fließbild mit den aktuellen Werten der Stoffbilanz."""
     p = res["parameter"]
     nf, fcdi = p["nf"], p["fcdi"]
     anteil = p["nf_perm_produkt_anteil"]
     ruecklauf = nf and anteil < 100
+    beimischung = nf and anteil > 0
     daten = {name.split()[0]: (q, tds, sulfat)
              for name, q, tds, sulfat in res["df"].iloc[:, :4].itertuples(index=False, name=None)}
-    blau, gruen, ocker = "#176B87", "#07867E", "#AD5C21"
     teile = []
+    dunkel = "#142939"
 
-    def text(x, y, wert, farbe="#18384b", fett=False, anker="middle"):
-        teile.append(f'<text x="{x}" y="{y}" text-anchor="{anker}" fill="{farbe}" '
-                     f'font-weight="{700 if fett else 400}">{escape(str(wert))}</text>')
+    def text(x, y, wert, groesse=16, gewicht=400, anker="start", farbe=dunkel):
+        teile.append(f'<text x="{x}" y="{y + groesse * 0.34}" font-size="{groesse}" '
+                     f'font-weight="{gewicht}" text-anchor="{anker}" fill="{farbe}">'
+                     f'{escape(str(wert))}</text>')
 
-    def volumen(q):
-        if 0 < q < 0.005:
-            return "< 0,01 m³/h"
-        return fmt_de(q, 2).rstrip("0").rstrip(",") + " m³/h"
+    def strom(x, y, nr, titel):
+        text(x, y, titel, 19, 700)
+        for i, (name, wert, einheit) in enumerate(zip(
+            ("Volumenstrom", "TDS", "Sulfat"), daten[nr], ("m³/h", "mg/L", "mg/L")
+        )):
+            zeile = y + 28 + 24*i
+            zahl = "< 0,01" if 0 < wert < 0.005 else fmt_de(wert, 2)
+            text(x, zeile, name, 16, farbe="#536877")
+            text(x+174, zeile, zahl, 17 if len(zahl) <= 8 else 14, 600, "end")
+            text(x+182, zeile, einheit, 16, farbe="#536877")
 
-    def strom(x, y, nr, titel, farbe):
-        q, tds, sulfat = daten[nr]
-        teile.append(f'<rect x="{x-108}" y="{y-54}" width="216" height="108" rx="10" '
-                     f'fill="white" stroke="{farbe}" stroke-width="1.6"/>')
-        text(x, y-31, titel, farbe, True)
-        text(x, y-9, volumen(q), farbe)
-        for dy, stoff, wert in [(17, "TDS", tds), (39, "Sulfat", sulfat)]:
-            text(x-93, y+dy, stoff, anker="start")
-            text(x+93, y+dy, fmt_de(wert, 1) + " mg/L", fett=True, anker="end")
+    def stufe(x, y, name, beschreibung, info):
+        teile.append(f'<rect x="{x-80}" y="{y-45}" width="160" height="90" rx="8" '
+                     'fill="white" stroke="#151d22" stroke-width="1.8"/>')
+        text(x, y-20, name, 22, 700, "middle")
+        text(x, y+4, beschreibung, 15, 400, "middle")
+        text(x, y+26, info, 15, 400, "middle")
 
-    def stufe(x, name, bezeichnung, info):
-        teile.append(f'<rect x="{x-80}" y="198" width="160" height="84" rx="10" fill="{blau}"/>')
-        text(x, 223, name, "white", True)
-        text(x, 245, bezeichnung, "white")
-        text(x, 267, info, "white", True)
+    def leitung(pfad, gestrichelt=False):
+        stil = ' stroke-dasharray="7 5"' if gestrichelt else ""
+        teile.append(f'<path d="{pfad}" fill="none" stroke="{dunkel}" stroke-width="2"{stil}/>')
 
-    def pfeil(pfad, x, y, farbe, richtung="rechts"):
-        spitze = {"rechts": "l-9 -5 v10 Z", "oben": "l-5 9 h10 Z",
-                  "unten": "l-5 -9 h10 Z", "links": "l9 -5 v10 Z"}[richtung]
-        teile.append(f'<path d="{pfad}" fill="none" stroke="{farbe}" stroke-width="2.4"/>'
-                     f'<path d="M{x} {y} {spitze}" fill="{farbe}"/>')
+    def pfeil(x, y, oben=False):
+        spitze = "l-5 11 h10 Z" if oben else "l-10 -4 v8 Z"
+        teile.append(f'<path d="M{x} {y} {spitze}"/>')
 
-    def knoten(x, y, farbe):
-        teile.append(f'<circle cx="{x}" cy="{y}" r="5" fill="{farbe}"/>')
+    def knoten(x, y):
+        teile.append(f'<circle cx="{x}" cy="{y}" r="5"/>')
 
-    # Die Konzentrate laufen nach rechts, alle Produktströme nach oben.
-    strom(118, 240, "1", "Rohwasser", blau)
-    pfeil("M226 240 H264", 264, 240, blau)
-    stufe(344, "UO", "Umkehrosmose", "Zulauf " + volumen(daten["2"][0]))
-    produkte = [(344, "3", "UO-Permeat")]
-    x, nr, name = 344, "4", "UO-Konzentrat"
-    for aktiv, kuerzel in [(nf, "NF"), (fcdi, "FCDI")]:
-        if not aktiv:
-            continue
-        pfeil(f"M{x+80} 240 H{x+92}", x+92, 240, ocker)
-        strom(x+200, 240, nr, name, ocker)
-        pfeil(f"M{x+308} 240 H{x+320}", x+320, 240, ocker)
-        x += 400
-        if kuerzel == "NF":
-            stufe(x, "NF", "Modul " + p["nf_modul"], fmt_de(p["p_nf"], 1) + " bar")
-            if anteil > 0:
-                produkte.append((x, "5b", "NF-Permeat · Produkt"))
-            if ruecklauf:
-                pfeil(f"M{x} 282 V376 H652", 652, 376, blau, "links")
-                strom(544, 376, "5a", "NF-Rückführung", blau)
-                pfeil("M436 376 H244 V246", 244, 246, blau, "oben")
-                knoten(244, 240, blau)
-            nr, name = "6", "NF-Konzentrat"
+    # Die Produktleitung nimmt das UO-Permeat und ggf. weitere Teilströme auf.
+    strom(25, 139, "1", "Rohwasser")
+    leitung("M265 177 H328")
+    pfeil(328, 177)
+    stufe(408, 177, "UO", "Umkehrosmose", "Ausbeute " + fmt_de(p["y_uo"], 0) + " %")
+    leitung("M488 177 H1306")
+    pfeil(1306, 177)
+    if fcdi or beimischung:
+        strom(591, 32, "3", "UO-Permeat")
+    strom(1323, 139, "P", "Produkt" if fcdi or beimischung else "UO-Permeat / Produkt")
+
+    if nf:
+        leitung("M408 222 V442 Q408 458 424 458 H714")
+        pfeil(714, 458)
+        strom(455, 343, "4", "UO-Konzentrat")
+        stufe(794, 458, "NF", "Nanofiltration",
+              f'Modul {p["nf_modul"]} · {fmt_de(p["p_nf"], 1)} bar')
+        ende = 1090 if fcdi else 1306
+        leitung(f"M794 413 V373 Q794 357 810 357 H{ende}")
+        pfeil(ende, 357)
+        if fcdi:
+            strom(760 if beimischung else 808, 243, "6", "NF-Konzentrat")
         else:
-            stufe(x, "FCDI", "Ausbeute", fmt_de(p["y_fcdi"], 0) + " %")
-            produkte.append((x, "7", "FCDI-Diluat"))
-            nr, name = "8", "FCDI-Konzentrat"
+            strom(1323, 319, "B", "NF-Konzentrat")
 
-    ende = x + 224
-    pfeil(f"M{x+80} 240 H{ende-108}", ende-108, 240, ocker)
-    strom(ende, 240, "B", name + " / Sole", ocker)
-
-    if len(produkte) == 1:
-        pfeil(f"M344 198 V100 H{ende-108}", ende-108, 100, gruen)
-        strom(ende, 100, "P", "UO-Permeat / Produkt", gruen)
+        leitung("M874 458 H922")
+        pfeil(899, 458)
+        if ruecklauf:
+            strom(277, 32, "2", "UO-Zulauf")
+            strom(954, 468, "5a", "NF-Permeat (Rückführung)")
+            leitung("M922 458 Q938 458 938 474 V520 Q938 536 922 536 H309 "
+                    "Q293 536 293 520 V184", gestrichelt=True)
+            pfeil(293, 182, oben=True)
+            knoten(293, 177)
+        if beimischung:
+            # Leitungsbrücke ohne Mischpunkt über dem NF-Konzentrat.
+            strom(906, 32, "5b", "NF-Permeat (Produkt)")
+            leitung("M922 458 H997 Q1013 458 1013 442 V368 "
+                    "C1030 368 1030 346 1013 346 V177")
+            teile.append('<path d="M1013 368 C1030 368 1030 346 1013 346" '
+                         'stroke="white" stroke-width="8" fill="none"/>')
+            leitung("M1013 368 C1030 368 1030 346 1013 346")
+            pfeil(1013, 189, oben=True)
+            knoten(1013, 177)
+            if ruecklauf:
+                knoten(922, 458)
     else:
-        for pos, nr, name in produkte:
-            pfeil(f"M{pos} 198 V154", pos, 154, gruen, "oben")
-            strom(pos, 100, nr, name, gruen)
-            if pos != 344:
-                pfeil(f"M{pos} 46 V25", pos, 25, gruen, "oben")
-                knoten(pos, 20, gruen)
-        pfeil(f"M344 46 V20 H{ende} V46", ende, 46, gruen, "unten")
-        strom(ende, 100, "P", "Produkt", gruen)
+        ende = 1090 if fcdi else 1306
+        leitung(f"M408 222 V341 Q408 357 424 357 H{ende}")
+        pfeil(ende, 357)
+        if fcdi:
+            strom(575, 243, "4", "UO-Konzentrat")
+        else:
+            strom(1323, 319, "B", "UO-Konzentrat")
 
-    breite = ende + 118
-    rand = max(0, (1110 - breite) // 2)
-    oben = 36 if len(produkte) == 1 else 0
-    hoehe = (440 if ruecklauf else 304) - oben
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" style="min-width:{int((breite+2*rand)*0.72)}px" viewBox="{-rand} {oben} {breite+2*rand} {hoehe}" '
+    if fcdi:
+        stufe(1170, 357, "FCDI", "Kapazitive Entsalzung",
+              "Ausbeute " + fmt_de(p["y_fcdi"], 0) + " %")
+        strom(1050, 211, "7", "FCDI-Diluat")
+        leitung("M1250 357 H1265 Q1281 357 1281 341 V177")
+        pfeil(1270, 357)
+        knoten(1281, 177)
+        leitung("M1170 402 V422 Q1170 438 1186 438 H1306")
+        pfeil(1306, 438)
+        strom(1323, 400, "B", "FCDI-Konzentrat")
+
+    oben = 0 if nf or fcdi else 70
+    unten = 580 if ruecklauf else 513 if nf or fcdi else 430
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {oben} 1570 {unten-oben}" '
             f'role="img" aria-label="Prozessfließbild {escape(p["variante"])}" '
-            'font-family="Arial, sans-serif" font-size="16">' + "".join(teile) + "</svg>")
+            f'font-family="Segoe UI, Arial, sans-serif" fill="{dunkel}">'
+            '<rect width="1570" height="580" fill="white"/>' + "".join(teile) + "</svg>")
 
 
 def metric_safe(container, label, value, unit=""):
@@ -601,7 +620,7 @@ st.markdown(
     """
     <div class="page-header">
         <small>AIX-DEZI &nbsp; / &nbsp; STEP CONSULTING</small>
-        <h1>Brackwasser-Aufbereitung</h1>
+        <h1>Brackwasserentsalzung</h1>
         Vergleich der Umkehrosmose mit und ohne nachgeschaltete Nanofiltration (NF) und kapazitive Deionisation (FCDI)
     </div>
     """,
@@ -831,7 +850,7 @@ e_spez = kenn.get("e_spez") if isinstance(kenn.get("e_spez"), dict) else {}
 st.subheader("Prozessfließbild · " + variante)
 try:
     svg_code = prozess_svg(res)
-    st.markdown(f'<div class="svg-card">{svg_code}</div>', unsafe_allow_html=True)
+    st.image(svg_code, width="stretch")
 except (KeyError, ValueError, TypeError, IndexError) as exc:
     st.info(f"Fließbild konnte nicht gezeichnet werden: {exc}")
 
