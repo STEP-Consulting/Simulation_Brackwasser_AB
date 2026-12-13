@@ -5,7 +5,6 @@ Streamlit-App: Brackwasser-Aufbereitung
 Benötigte Dateien:
     app.py
     simulation.py
-    darstellung.py (optional)
 
 Start:
     streamlit run app.py
@@ -13,7 +12,6 @@ Start:
 
 from html import escape
 import hmac
-import importlib
 import os
 
 import numpy as np
@@ -23,21 +21,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import simulation as sim
-
-
-def lade_darstellung():
-    """Lädt darstellung.py sicher und gibt (modul, fehlertext) zurück."""
-    try:
-        mod = importlib.import_module("darstellung")
-        mod = importlib.reload(mod)
-        if not hasattr(mod, "build_svg"):
-            return None, "In 'darstellung.py' fehlt die Funktion 'build_svg'."
-        return mod, None
-    except Exception as exc:
-        return None, f"'darstellung.py' konnte nicht geladen werden: {exc}"
-
-
-dar, dar_import_fehler = lade_darstellung()
 
 
 # ============================================================
@@ -78,50 +61,21 @@ st.markdown(
 
     .block-container {
         max-width: 1500px;
-        padding-top: 2rem;
+        padding-top: 3rem;
         padding-bottom: 3rem;
     }
 
-    .page-header {
-        background: linear-gradient(110deg, #EAF4F7 0%, #F7FAFB 75%);
-        border: 1px solid #DCE9EE;
-        border-radius: 16px;
-        padding: 25px 29px;
-        margin-bottom: 24px;
-    }
+.page-header {padding:16px 22px;background:linear-gradient(110deg,#eaf6f6,#f3f8fc);
+            color:#345365;border-radius:12px;margin-bottom:6px}
+.page-header h1 {color:#153b50;font-size:1.9rem;letter-spacing:-.03em;padding:4px 0}
+.page-header small {color:#146e71;letter-spacing:.11em;font-weight:700}
 
-    .page-header h1 {
-        margin: 0;
-        color: #174D63;
-        font-size: 2rem;
-    }
-
-    .page-header p {
-        color: #617985;
-        margin: 7px 0 0 0;
-        font-size: 0.98rem;
-    }
-
-    .section-label {
-        color: var(--muted);
-        font-size: 0.78rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.09em;
-        margin-bottom: 5px;
-    }
-
-    .svg-card {
-        background: #FFFFFF;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 14px;
-        overflow-x: auto;
-    }
-
+    .svg-card {background:white; border-radius:12px; overflow-x:auto;}
+    .svg-card svg {display:block; width:100%; height:auto;}
+    
     @media (max-width: 768px) {
         .block-container {
-            padding-top: 1rem;
+            padding-top: 3rem;
         }
 
         .page-header {
@@ -213,271 +167,103 @@ def _safe_float(value, default=0.0):
         return default
 
 
-def build_svg_fallback(res):
-    """Eingebauter SVG-Generator für das Prozessfließbild als Fallback."""
-    p = res.get("parameter") if isinstance(res.get("parameter"), dict) else {}
-    df_roh = res.get("df")
-    if not isinstance(df_roh, pd.DataFrame) or df_roh.empty or "Strom" not in df_roh.columns:
-        raise ValueError("Bilanz-DataFrame ('df') mit Spalte 'Strom' fehlt.")
+def prozess_svg(res):
+    """Alle Stromwerte stammen direkt aus der Bilanz der aktiven Variante."""
+    p = res["parameter"]
+    nf, fcdi = p["nf"], p["fcdi"]
+    anteil = p["nf_perm_produkt_anteil"]
+    ruecklauf = nf and anteil < 100
+    daten = {name.split()[0]: (q, tds, sulfat)
+             for name, q, tds, sulfat in res["df"].iloc[:, :4].itertuples(index=False, name=None)}
+    blau, gruen, ocker = "#176B87", "#07867E", "#AD5C21"
+    teile = []
 
-    d = df_roh.drop_duplicates(subset=["Strom"], keep="first").set_index("Strom")
-    k = res.get("kenn") if isinstance(res.get("kenn"), dict) else {}
+    def text(x, y, wert, farbe="#18384b", fett=False, anker="middle"):
+        teile.append(f'<text x="{x}" y="{y}" text-anchor="{anker}" fill="{farbe}" '
+                     f'font-weight="{700 if fett else 400}">{escape(str(wert))}</text>')
 
-    nf = bool(p.get("nf", False))
-    fcdi = bool(p.get("fcdi", False))
-    anteil_prod_pct = _safe_float(p.get("nf_perm_produkt_anteil", 0.0), 0.0)
+    def volumen(q):
+        if 0 < q < 0.005:
+            return "< 0,01 m³/h"
+        return fmt_de(q, 2).rstrip("0").rstrip(",") + " m³/h"
 
-    def row_name(prefix):
-        matches = [n for n in d.index if str(n).startswith(prefix)]
-        if not matches:
-            raise KeyError(f"Kein Strom mit Präfix '{prefix}' gefunden.")
-        return matches[0]
+    def strom(x, y, nr, titel, farbe):
+        q, tds, sulfat = daten[nr]
+        teile.append(f'<rect x="{x-108}" y="{y-54}" width="216" height="108" rx="10" '
+                     f'fill="white" stroke="{farbe}" stroke-width="1.6"/>')
+        text(x, y-31, titel, farbe, True)
+        text(x, y-9, volumen(q), farbe)
+        for dy, stoff, wert in [(17, "TDS", tds), (39, "Sulfat", sulfat)]:
+            text(x-93, y+dy, stoff, anker="start")
+            text(x+93, y+dy, fmt_de(wert, 1) + " mg/L", fett=True, anker="end")
 
-    def has_row(prefix):
-        return any(str(n).startswith(prefix) for n in d.index)
+    def stufe(x, name, bezeichnung, info):
+        teile.append(f'<rect x="{x-80}" y="198" width="160" height="84" rx="10" fill="{blau}"/>')
+        text(x, 223, name, "white", True)
+        text(x, 245, bezeichnung, "white")
+        text(x, 267, info, "white", True)
 
-    def lab(stream_key):
-        r = d.loc[stream_key]
-        vol = fmt_de(r.get("Volumenstrom (m³/h)"), 1)
-        tds = fmt_de(r.get("TDS (mg/L)"), 0)
-        return f"{vol} m³/h · {tds} mg/L"
+    def pfeil(pfad, x, y, farbe, richtung="rechts"):
+        spitze = {"rechts": "l-9 -5 v10 Z", "oben": "l-5 9 h10 Z",
+                  "unten": "l-5 -9 h10 Z", "links": "l9 -5 v10 Z"}[richtung]
+        teile.append(f'<path d="{pfad}" fill="none" stroke="{farbe}" stroke-width="2.4"/>'
+                     f'<path d="M{x} {y} {spitze}" fill="{farbe}"/>')
 
-    W, H = 1220, 345
-    Y_PROD = 46
-    Y_MAIN = 132
-    Y_SOLE = 218
-    Y_RECIRC = 280
+    def knoten(x, y, farbe):
+        teile.append(f'<circle cx="{x}" cy="{y}" r="5" fill="{farbe}"/>')
 
-    BOX_W, BOX_H = 116, 76
-    BOX_Y = Y_MAIN - BOX_H / 2
-
-    X_FEED_START = 18
-    X_MIX = 165
-    X_UO = 215
-    X_SINK = 965
-    X_ARROW_END = X_SINK - 6
-
-    parts = []
-
-    def add_text(x, y, text, cls="label", anchor="middle"):
-        parts.append(
-            f'<text x="{x:.1f}" y="{y:.1f}" class="{cls}" text-anchor="{anchor}">{escape(str(text))}</text>'
-        )
-
-    def ortho_path(pts, radius=8, arrow=True, cls="pipe", marker="url(#arrow)"):
-        if len(pts) < 2:
-            return
-        cmds = [f"M {pts[0][0]:.1f} {pts[0][1]:.1f}"]
-        for i in range(1, len(pts) - 1):
-            x0, y0 = pts[i - 1]
-            x1, y1 = pts[i]
-            x2, y2 = pts[i + 1]
-            dx1, dy1 = x1 - x0, y1 - y0
-            dx2, dy2 = x2 - x1, y2 - y1
-            len1 = (dx1 * dx1 + dy1 * dy1) ** 0.5
-            len2 = (dx2 * dx2 + dy2 * dy2) ** 0.5
-            if len1 == 0 or len2 == 0:
-                continue
-            r = min(radius, len1 / 2, len2 / 2)
-            px_in = x1 - (dx1 / len1) * r
-            py_in = y1 - (dy1 / len1) * r
-            px_out = x1 + (dx2 / len2) * r
-            py_out = y1 + (dy2 / len2) * r
-            cmds.append(f"L {px_in:.1f} {py_in:.1f}")
-            cmds.append(f"Q {x1:.1f} {y1:.1f} {px_out:.1f} {py_out:.1f}")
-        cmds.append(f"L {pts[-1][0]:.1f} {pts[-1][1]:.1f}")
-        marker_attr = f' marker-end="{marker}"' if arrow else ""
-        parts.append(f'<path d="{" ".join(cmds)}" class="{cls}"{marker_attr}/>')
-
-    def draw_unit(x, title, subtitle=None):
-        parts.append(
-            f'<rect x="{x:.1f}" y="{BOX_Y:.1f}" width="{BOX_W}" height="{BOX_H}" rx="7" class="unit"/>'
-        )
-        if subtitle:
-            add_text(x + BOX_W / 2, BOX_Y + BOX_H / 2 - 2, title, "unit-title")
-            add_text(x + BOX_W / 2, BOX_Y + BOX_H / 2 + 15, subtitle, "unit-sub")
+    # Die Konzentrate laufen nach rechts, alle Produktströme nach oben.
+    strom(118, 240, "1", "Rohwasser", blau)
+    pfeil("M226 240 H264", 264, 240, blau)
+    stufe(344, "UO", "Umkehrosmose", "Zulauf " + volumen(daten["2"][0]))
+    produkte = [(344, "3", "UO-Permeat")]
+    x, nr, name = 344, "4", "UO-Konzentrat"
+    for aktiv, kuerzel in [(nf, "NF"), (fcdi, "FCDI")]:
+        if not aktiv:
+            continue
+        pfeil(f"M{x+80} 240 H{x+92}", x+92, 240, ocker)
+        strom(x+200, 240, nr, name, ocker)
+        pfeil(f"M{x+308} 240 H{x+320}", x+320, 240, ocker)
+        x += 400
+        if kuerzel == "NF":
+            stufe(x, "NF", "Modul " + p["nf_modul"], fmt_de(p["p_nf"], 1) + " bar")
+            if anteil > 0:
+                produkte.append((x, "5b", "NF-Permeat · Produkt"))
+            if ruecklauf:
+                pfeil(f"M{x} 282 V376 H652", 652, 376, blau, "links")
+                strom(544, 376, "5a", "NF-Rückführung", blau)
+                pfeil("M436 376 H244 V246", 244, 246, blau, "oben")
+                knoten(244, 240, blau)
+            nr, name = "6", "NF-Konzentrat"
         else:
-            add_text(x + BOX_W / 2, BOX_Y + BOX_H / 2 + 5, title, "unit-title")
+            stufe(x, "FCDI", "Ausbeute", fmt_de(p["y_fcdi"], 0) + " %")
+            produkte.append((x, "7", "FCDI-Diluat"))
+            nr, name = "8", "FCDI-Konzentrat"
 
-    def draw_sink(y_center, h, title, val_text, cls="sink"):
-        y_top = y_center - h / 2
-        sink_w = 235
-        parts.append(
-            f'<rect x="{X_SINK}" y="{y_top:.1f}" width="{sink_w}" height="{h}" rx="7" class="{cls}"/>'
-        )
-        add_text(X_SINK + sink_w / 2, y_top + 18, title, "sink-title")
-        add_text(X_SINK + sink_w / 2, y_top + 35, val_text, "small")
+    ende = x + 224
+    pfeil(f"M{x+80} 240 H{ende-108}", ende-108, 240, ocker)
+    strom(ende, 240, "B", name + " / Sole", ocker)
 
-    def draw_node(x, y):
-        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" class="node"/>')
-
-    parts.append(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 {W} {H}" '
-        f'preserveAspectRatio="xMidYMid meet" role="img">'
-        "<defs>"
-        '<marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">'
-        '<path d="M0,0.8 L7.5,4 L0,7.2 Z" class="head"/>'
-        "</marker>"
-        '<marker id="arrow-recirc" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">'
-        '<path d="M0,0.8 L7.5,4 L0,7.2 Z" class="head-recirc"/>'
-        "</marker>"
-        "</defs>"
-        "<style>"
-        "text{font-family:Arial,Helvetica,sans-serif;fill:#000000}"
-        ".label{font-size:12.5px;font-weight:600;fill:#000000}"
-        ".small{font-size:11px;fill:#222222}"
-        ".unit-title{font-size:15px;font-weight:700;fill:#000000}"
-        ".unit-sub{font-size:10.5px;fill:#333333}"
-        ".sink-title{font-size:13px;font-weight:700;fill:#000000}"
-        ".kpi{font-size:12px;font-weight:600;fill:#000000}"
-        ".unit{fill:#ffffff;stroke:#000000;stroke-width:1.8}"
-        ".sink{fill:#ffffff;stroke:#000000;stroke-width:1.8}"
-        ".pipe{fill:none;stroke:#000000;stroke-width:1.8}"
-        ".pipe-recirc{fill:none;stroke:#333333;stroke-width:1.6;stroke-dasharray:5,3}"
-        ".head{fill:#000000}"
-        ".head-recirc{fill:#333333}"
-        ".node{fill:#000000}"
-        "</style>"
-    )
-
-    add_text(X_FEED_START, Y_MAIN - 16, "Rohwasser", "label", "start")
-    add_text(X_FEED_START, Y_MAIN + 2, f"{fmt_de(p.get('v_feed'), 1)} m³/h", "small", "start")
-    add_text(X_FEED_START, Y_MAIN + 16, f"{fmt_de(p.get('tds_feed'), 0)} mg/L TDS", "small", "start")
-
-    ortho_path([(118, Y_MAIN), (X_MIX, Y_MAIN)], arrow=False)
-    draw_node(X_MIX, Y_MAIN)
-    ortho_path([(X_MIX, Y_MAIN), (X_UO, Y_MAIN)])
-
-    draw_unit(X_UO, "UO", "Umkehrosmose")
-    s_uo_in = row_name("2")
-    s_uo_perm = row_name("3")
-    s_uo_conc = row_name("4")
-
-    add_text(X_UO + BOX_W / 2, BOX_Y - 10, f"Zulauf {lab(s_uo_in)}", "small")
-
-    x_uo_out = X_UO + BOX_W
-    ortho_path(
-        [(x_uo_out, BOX_Y + 18), (x_uo_out + 26, BOX_Y + 18), (x_uo_out + 26, Y_PROD), (X_ARROW_END, Y_PROD)],
-        cls="pipe",
-        marker="url(#arrow)",
-    )
-    add_text(x_uo_out + 36, Y_PROD - 8, f"UO-Permeat: {lab(s_uo_perm)}", "small", "start")
-
-    cur_x = x_uo_out + 75
-    ortho_path([(x_uo_out, BOX_Y + 56), (cur_x, BOX_Y + 56)])
-    add_text((x_uo_out + cur_x) / 2, BOX_Y + 95, f"{lab(s_uo_conc)}", "small")
-
-    if nf:
-        x_nf = cur_x
-        draw_unit(x_nf, "NF", "Nanofiltration")
-        s_nf_feed_key = row_name("5a") if has_row("5a") else row_name("5")
-        s_nf_prod_key = row_name("5b") if has_row("5b") else None
-        s_nf_conc = row_name("6")
-
-        x_nf_mid = x_nf + BOX_W / 2
-        v_nf_feed = _safe_float(d.loc[s_nf_feed_key, "Volumenstrom (m³/h)"], 0.0)
-
-        if v_nf_feed > 0.001:
-            ortho_path(
-                [(x_nf_mid, BOX_Y + BOX_H), (x_nf_mid, Y_RECIRC), (X_MIX, Y_RECIRC), (X_MIX, Y_MAIN + 5)],
-                cls="pipe-recirc",
-                marker="url(#arrow-recirc)",
-            )
-            add_text(
-                (x_nf_mid + X_MIX) / 2,
-                Y_RECIRC - 7,
-                f"NF-Permeat (Rückführung): {lab(s_nf_feed_key)}",
-                "small",
-            )
-
-        if anteil_prod_pct > 1.0 and s_nf_prod_key is not None:
-            v_nf_prod = _safe_float(d.loc[s_nf_prod_key, "Volumenstrom (m³/h)"], 0.0)
-            if v_nf_prod > 0.001:
-                x_blend = x_nf + BOX_W + 18
-                ortho_path(
-                    [(x_nf_mid, BOX_Y + BOX_H), (x_nf_mid, Y_RECIRC - 26), (x_blend, Y_RECIRC - 26), (x_blend, Y_PROD)],
-                    cls="pipe-recirc",
-                    marker="url(#arrow-recirc)",
-                )
-                add_text(
-                    x_blend + 8,
-                    Y_PROD + 14,
-                    f"NF -> Produkt ({fmt_de(anteil_prod_pct, 0)} %): {lab(s_nf_prod_key)}",
-                    "small",
-                    "start",
-                )
-
-        x_nf_out = x_nf + BOX_W
-        cur_x = x_nf_out + 100
-        ortho_path([(x_nf_out, BOX_Y + 56), (cur_x, BOX_Y + 56)])
-        add_text(x_nf + BOX_W / 2, BOX_Y - 10, f"NF-Konzentrat: {lab(s_nf_conc)}", "small")
-
-    if fcdi:
-        x_fcdi = cur_x
-        draw_unit(x_fcdi, "FCDI", "Kapazitive Entsalzung")
-        s_dil = row_name("7")
-        s_brine = row_name("8")
-
-        x_fcdi_out = x_fcdi + BOX_W
-        x_dil_turn = x_fcdi_out + 24
-        ortho_path(
-            [(x_fcdi_out, BOX_Y + 20), (x_dil_turn, BOX_Y + 20), (x_dil_turn, Y_PROD), (X_ARROW_END, Y_PROD)],
-            cls="pipe",
-            marker="url(#arrow)",
-        )
-        add_text(x_dil_turn + 8, BOX_Y + 12, f"Diluat: {lab(s_dil)}", "small", "start")
-
-        x_sole_turn = x_fcdi_out + 46
-        ortho_path(
-            [(x_fcdi_out, BOX_Y + 56), (x_sole_turn, BOX_Y + 56), (x_sole_turn, Y_SOLE), (X_ARROW_END, Y_SOLE)],
-            cls="pipe",
-            marker="url(#arrow)",
-        )
-        add_text(x_fcdi + BOX_W / 2, BOX_Y + BOX_H + 16, f"{lab(s_brine)}", "small")
+    if len(produkte) == 1:
+        pfeil(f"M344 198 V100 H{ende-108}", ende-108, 100, gruen)
+        strom(ende, 100, "P", "UO-Permeat / Produkt", gruen)
     else:
-        x_sole_turn = cur_x + 25
-        ortho_path(
-            [(cur_x, BOX_Y + 56), (x_sole_turn, BOX_Y + 56), (x_sole_turn, Y_SOLE), (X_ARROW_END, Y_SOLE)],
-            cls="pipe",
-            marker="url(#arrow)",
-        )
+        for pos, nr, name in produkte:
+            pfeil(f"M{pos} 198 V154", pos, 154, gruen, "oben")
+            strom(pos, 100, nr, name, gruen)
+            if pos != 344:
+                pfeil(f"M{pos} 46 V25", pos, 25, gruen, "oben")
+                knoten(pos, 20, gruen)
+        pfeil(f"M344 46 V20 H{ende} V46", ende, 46, gruen, "unten")
+        strom(ende, 100, "P", "Produkt", gruen)
 
-    draw_sink(Y_PROD, 44, "Produkt", lab(row_name("P")), cls="sink")
-    draw_sink(Y_SOLE, 46, "Konzentrat", lab(row_name("B")), cls="sink")
-
-    e_spez = k.get("e_spez") if isinstance(k.get("e_spez"), dict) else {}
-    kpi_text = (
-        f"Ausbeute gesamt: {fmt_de(k.get('ausbeute'), 1)} %   ·   "
-        f"Produkt-TDS: {fmt_de(k.get('tds_produkt'), 1)} mg/L   ·   "
-        f"Spez. Energie: {fmt_de(e_spez.get('gesamt'), 2)} kWh/m³ Produkt"
-    )
-    add_text(X_FEED_START, H - 14, kpi_text, "kpi", "start")
-
-    parts.append("</svg>")
-    return "".join(parts)
-
-
-def sicheres_svg(ergebnis):
-    """Nutzt dar.build_svg() wenn vorhanden, sonst den eingebauten Fallback."""
-    if not isinstance(ergebnis, dict):
-        return None, "Kein gültiges Simulationsergebnis für das Fließbild vorhanden.", None
-
-    if dar is not None and hasattr(dar, "build_svg"):
-        try:
-            svg_code = dar.build_svg(ergebnis)
-            if isinstance(svg_code, str) and "<svg" in svg_code:
-                return svg_code, None, None
-        except Exception as exc:
-            dar_hinweis = f"darstellung.build_svg() fehlgeschlagen ({exc}) – nutze Fallback."
-            try:
-                return build_svg_fallback(ergebnis), None, dar_hinweis
-            except Exception as fb_exc:
-                return None, f"Fließbild konnte nicht gezeichnet werden: {fb_exc}", dar_hinweis
-
-    try:
-        return build_svg_fallback(ergebnis), None, dar_import_fehler
-    except Exception as exc:
-        return None, f"Fließbild konnte nicht gezeichnet werden: {exc}", dar_import_fehler
+    breite = ende + 118
+    rand = max(0, (1110 - breite) // 2)
+    oben = 36 if len(produkte) == 1 else 0
+    hoehe = (440 if ruecklauf else 304) - oben
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" style="min-width:{int((breite+2*rand)*0.72)}px" viewBox="{-rand} {oben} {breite+2*rand} {hoehe}" '
+            f'role="img" aria-label="Prozessfließbild {escape(p["variante"])}" '
+            'font-family="Arial, sans-serif" font-size="16">' + "".join(teile) + "</svg>")
 
 
 def metric_safe(container, label, value, unit=""):
@@ -814,9 +600,9 @@ if not check_password():
 st.markdown(
     """
     <div class="page-header">
-        <div class="section-label">Verfahrenstechnische Simulation</div>
+        <small>AIX-DEZI &nbsp; / &nbsp; STEP CONSULTING</small>
         <h1>Brackwasser-Aufbereitung</h1>
-        <p>Simulation und Variantenvergleich für UO, Nanofiltration (NF) und kapazitive Deionisation (FCDI)</p>
+        Vergleich der Umkehrosmose mit und ohne nachgeschaltete Nanofiltration (NF) und kapazitive Deionisation (FCDI)
     </div>
     """,
     unsafe_allow_html=True,
@@ -1042,16 +828,12 @@ kenn = res.get("kenn") if isinstance(res.get("kenn"), dict) else {}
 df = res.get("df") if isinstance(res.get("df"), pd.DataFrame) else pd.DataFrame()
 e_spez = kenn.get("e_spez") if isinstance(kenn.get("e_spez"), dict) else {}
 
-st.subheader("Prozessfließbild")
-svg_code, svg_fehler, svg_hinweis = sicheres_svg(res)
-
-if svg_hinweis:
-    st.caption(svg_hinweis)
-
-if svg_code:
+st.subheader("Prozessfließbild · " + variante)
+try:
+    svg_code = prozess_svg(res)
     st.markdown(f'<div class="svg-card">{svg_code}</div>', unsafe_allow_html=True)
-else:
-    st.info(svg_fehler or "Kein Prozessfließbild verfügbar.")
+except (KeyError, ValueError, TypeError, IndexError) as exc:
+    st.info(f"Fließbild konnte nicht gezeichnet werden: {exc}")
 
 st.divider()
 
