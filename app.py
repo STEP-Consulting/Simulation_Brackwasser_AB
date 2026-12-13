@@ -473,6 +473,50 @@ def vergleiche_als_dataframe(vergleich_daten):
     return pd.DataFrame(zeilen)
 
 
+def stufenvergleich(vergleich, gesamtwerte):
+    """Stufen auf ihren eigenen Zulauf und Reinwasserstrom beziehen."""
+    zeilen = []
+    for gesamt in gesamtwerte.to_dict("records"):
+        name = gesamt["Variante"]
+        if gesamt["Status"] != "OK":
+            zeilen.append({**gesamt, "Stufe": "Gesamt"})
+            continue
+        res = vergleich[name]
+        p, k = res["parameter"], res["kenn"]
+        stroeme = {label.split()[0]: (q, tds, so4)
+                   for label, q, tds, so4 in res["df"].iloc[:, :4].itertuples(index=False, name=None)}
+
+        def stufe(titel, zulauf, produkt, leistung, zusatz=0.0):
+            q_in, tds_in, so4_in = stroeme[zulauf]
+            q, tds, so4 = stroeme[produkt]
+            q += zusatz
+            sec = leistung / q if q > 0 else np.nan
+            zeilen.append({
+                "Variante": name, "Stufe": titel, "Status": "OK",
+                "Spez. Energie (kWh/m³)": sec,
+                "TDS-Rückhalt (%)": 100 * (1 - tds / tds_in) if tds_in > 0 else np.nan,
+                "Sulfat-Rückhalt (%)": 100 * (1 - so4 / so4_in) if so4_in > 0 else np.nan,
+                "Ausbeute (%)": 100 * q / q_in if q_in > 0 else np.nan,
+                "Produkt-TDS (mg/L)": tds,
+                "Stromkosten (€/m³)": sec * p["strompreis"],
+            })
+
+        stufe("UO", "2", "3", k["p_uo_kw"])
+        if p["nf"]:
+            # Beide Teilströme stammen aus demselben NF-Permeat.
+            stufe("NF", "4", "5a", k["p_nf_kw"], stroeme["5b"][0])
+        if p["fcdi"]:
+            stufe("FCDI", "6" if p["nf"] else "4", "7", k["p_fcdi_kw"])
+        zeilen.append({**gesamt, "Stufe": "Gesamt"})
+
+    spalten = ["Variante", "Stufe", "Spez. Energie (kWh/m³)", "TDS-Rückhalt (%)",
+               "Sulfat-Rückhalt (%)", "Ausbeute (%)", "Produkt-TDS (mg/L)", "Stromkosten (€/m³)"]
+    if any(z["Status"] != "OK" for z in zeilen):
+        spalten.append("Status")
+    return pd.DataFrame(zeilen, columns=spalten).rename(
+        columns={"Spez. Energie (kWh/m³)": "SEC (kWh/m³)"})
+
+
 def _finde_x_spalte(df, num_cols):
     for cand in ("Strom", "Stoffstrom", "Stream", "Bezeichnung", "Name", "Stufe"):
         if cand in df.columns:
@@ -941,15 +985,20 @@ with tab_bilanz:
 
 with tab_vergleich:
     if not vergleich_df.empty:
-        vergleich_anzeige = format_dataframe(
-            vergleich_df,
-            ["Ausbeute (%)", "Produkt-TDS (mg/L)", "TDS-Rückhalt (%)",
-             "Sulfat-Rückhalt (%)", "Spez. Energie (kWh/m³)", "Stromkosten (€/m³)"],
-            stellen=2,
-        )
-        st.dataframe(vergleich_anzeige, width="stretch", hide_index=True)
-        st.caption("Gesamtrückhalt vom Rohwasser bis zum gemischten Produktwasser. "
-                   "Bei 0 mg/L im Rohwasser ist der jeweilige Rückhalt nicht definiert (–).")
+        st.subheader("Technologien und Gesamtergebnisse je Variante")
+        details = stufenvergleich(vergleich, vergleich_df)
+        zahlen = [c for c in details.columns if c not in ("Variante", "Stufe", "Status")]
+        ansicht = format_dataframe(details, zahlen, stellen=2)
+        gesamtzeilen = ansicht.index[ansicht["Stufe"] == "Gesamt"]
+        vergleich_anzeige = ansicht.style.set_properties(
+            subset=pd.IndexSlice[gesamtzeilen, :],
+            **{"background-color": "#E4F4F2", "color": "#124E52", "font-weight": "bold"})
+        st.dataframe(vergleich_anzeige, width="stretch", hide_index=True,
+                     height=38 + 35 * len(ansicht))
+        st.caption("Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, gesamt auf das Rohwasser. "
+                   "SEC und Stromkosten je m³ Permeat oder Diluat, gesamt je m³ fertiges Produktwasser. "
+                   "Das NF-Permeat umfasst Rückführung und Produktanteil. "
+                   "Bei 0 mg/L im Zulauf ist der jeweilige Rückhalt nicht definiert (–).")
         var_fig = baue_varianten_chart(vergleich_df)
         if var_fig is not None:
             st.plotly_chart(var_fig, width="stretch")
