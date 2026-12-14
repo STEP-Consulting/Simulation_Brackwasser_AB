@@ -948,7 +948,9 @@ if andere_warnungen:
         for w in andere_warnungen:
             st.write(f"- {w}")
 
-
+# ============================================================
+# 8. 
+# ============================================================
 
 def baue_varianten_chart(vergleich_df):
     """Vergleicht Ausbeute und Stromkosten mit zwei getrennten Y-Achsen."""
