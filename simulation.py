@@ -328,28 +328,58 @@ def fcdi_eigenschaften(tds, ausbeute_pct, range_modus="extrapolieren", excel=Fal
 # 3. PARAMETER UND SIMULATION
 # =========================================================
 
-def standard_parameter():
-    return dict(
-        variante="UO + NF + FCDI",
-        nf=True,
-        fcdi=True,
-        v_feed=10.0,
-        tds_feed=1500.0,
+SZENARIEN = {
+    "Standard (ohne Warnung)": dict(
+        tds_feed=1800.0,
+        so4_feed=300.0,
+        y_uo=60.0,
+        y_nf=50.0,
+        p_nf=12.0,
+        y_fcdi=65.0,
+        nf_perm_produkt_anteil=0.0,
+    ),
+    "Niedrig-TDS (Extrapolation)": dict(
+        tds_feed=1000.0,
         so4_feed=200.0,
         y_uo=55.0,
         y_nf=50.0,
         p_nf=12.0,
         y_fcdi=50.0,
-        nf_perm_produkt_anteil=0.0,  # 0..100 % des NF-Permeats ins Produkt, Rest zurück in Feed
-        druck_interpolation=False,
-        eta_pumpe=0.75,
-        nf_modul="B",
-        bilanz_modus="korrekt",
-        nf_energie_basis="zulauf",
-        range_modus="extrapolieren",
-        strompreis=0.20,
-    )
+        nf_perm_produkt_anteil=0.0,
+    ),
+    "Hohe Ausbeute": dict(
+        tds_feed=2200.0,
+        so4_feed=400.0,
+        y_uo=75.0,
+        y_nf=60.0,
+        p_nf=12.0,
+        y_fcdi=75.0,
+        nf_perm_produkt_anteil=20.0,
+    ),
+}
 
+
+def standard_parameter():
+  return dict(
+      variante="UO + NF + FCDI",
+      nf=True,
+      fcdi=True,
+      v_feed=10.0,
+      tds_feed=1800.0,
+      so4_feed=300.0,
+      y_uo=60.0,
+      y_nf=50.0,
+      p_nf=12.0,
+      y_fcdi=65.0,
+      nf_perm_produkt_anteil=0.0,  # 0..100 % des NF-Permeats ins Produkt, Rest zurück in Feed
+      druck_interpolation=False,
+      eta_pumpe=0.75,
+      nf_modul="B",
+      bilanz_modus="korrekt",
+      nf_energie_basis="zulauf",
+      range_modus="extrapolieren",
+      strompreis=0.20,
+  )
 
 def mit_variante(p, name):
     q = copy.deepcopy(p)
