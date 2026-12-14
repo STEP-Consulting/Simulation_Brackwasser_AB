@@ -97,7 +97,7 @@ st.markdown(
 format_func=lambda x: "NF-Zulauf" if x == "zulauf" else "NF-Permeat",
 key="bw_nf_energie_basis",
 disabled=not aktiv["nf"],
-  )
+)
 
     with st.expander("FCDI – kapazitive Deionisation", expanded=aktiv["fcdi"]):
         y_fcdi = st.slider(
