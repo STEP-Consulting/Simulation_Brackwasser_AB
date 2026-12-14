@@ -1122,7 +1122,7 @@ metric_safe(
 
 metric_safe(
     c3, "Spez. Energie",
-    fmt_de(kenn.get("sec"), 2), "kWh/m³"
+    fmt_de(kenn.get("e_spez"), 2), "kWh/m³"
 )
 
 metric_safe(
