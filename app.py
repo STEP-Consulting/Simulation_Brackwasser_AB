@@ -702,19 +702,6 @@ with st.sidebar:
                 del st.session_state[key]
         st.rerun()
 
-    if hasattr(sim, "SZENARIEN"):
-      szenario_namen = list(sim.SZENARIEN.keys())
-      gewaehltes_szenario = st.selectbox(
-          "Szenario laden",
-          ["– Manuell / Standard –"] + szenario_namen,
-          key="bw_szenario_auswahl",
-      )
-      if gewaehltes_szenario != "– Manuell / Standard –":
-        if st.button("Szenario anwenden", width="stretch"):
-          for k, v in sim.SZENARIEN[gewaehltes_szenario].items():
-            st.session_state[f"bw_{k}"] = v
-          st.rerun()
-
     st.subheader("Anlagenkonzept")
     variante = st.selectbox(
         "Anlagenvariante",
@@ -818,7 +805,7 @@ with st.sidebar:
         )
 
     with st.expander("FCDI – kapazitive Deionisation", expanded=aktiv["fcdi"]):
-      y_fcdi = st.slider(
+        y_fcdi = st.slider(
             "FCDI-Ausbeute (%)",
             min_value=50.0,
             max_value=83.4,
@@ -932,40 +919,35 @@ andere_warnungen = []
 fehler_meldungen = []
 
 for var_name, eintrag in vergleich.items():
-  if not isinstance(eintrag, dict):
-    continue
-  if "fehler" in eintrag:
-    fehler_meldungen.append(f"**{var_name}:** {eintrag['fehler']}")
-    continue
-  for w in eintrag.get("warnungen") or []:
-    w_str = str(w)
-    if var_name == variante:
-      if w_str not in eigene_warnungen:
-        eigene_warnungen.append(w_str)
-    else:
-      andere_warnungen.append(f"{var_name}: {w_str}")
+    if not isinstance(eintrag, dict):
+        continue
+    if "fehler" in eintrag:
+        fehler_meldungen.append(f"**{var_name}:** {eintrag['fehler']}")
+        continue
+    for w in eintrag.get("warnungen") or []:
+        w_str = str(w)
+        if var_name == variante:
+            if w_str not in eigene_warnungen:
+                eigene_warnungen.append(w_str)
+        else:
+            andere_warnungen.append(f"{var_name}: {w_str}")
 
 eigene_warnungen = list(dict.fromkeys(eigene_warnungen))
 andere_warnungen = list(dict.fromkeys(andere_warnungen))
 
 for f in fehler_meldungen:
-  st.error(f)
+    st.error(f)
 
 if eigene_warnungen:
-  with st.expander(
-      f"Hinweise zur gewählten Variante ({len(eigene_warnungen)})",
-      expanded=True,
-  ):
-    for w in eigene_warnungen:
-      st.write(f"- {w}")
+    with st.expander(f"Hinweise zur gewählten Variante ({len(eigene_warnungen)})", expanded=True):
+        for w in eigene_warnungen:
+            st.write(f"- {w}")
 
 if andere_warnungen:
-  with st.expander(
-      f"Hinweise zu weiteren Vergleichsvarianten ({len(andere_warnungen)})",
-      expanded=False,
-  ):
-    for w in andere_warnungen:
-      st.write(f"- {w}")
+    with st.expander(f"Hinweise zu weiteren Vergleichsvarianten ({len(andere_warnungen)})", expanded=False):
+        for w in andere_warnungen:
+            st.write(f"- {w}")
+
 
 # ============================================================
 # 8. ERGEBNISDARSTELLUNG
@@ -978,59 +960,4 @@ c1, c2, c3, c4 = st.columns(4)
 metric_safe(c1, "Ausbeute gesamt", fmt_de(kenn.get("ausbeute"), 1), "%")
 metric_safe(c2, "Produkt-TDS", fmt_de(kenn.get("tds_produkt"), 1), "mg/L")
 metric_safe(c3, "Spez. Energie", fmt_de(e_spez.get("gesamt"), 2), "kWh/m³")
-metric_safe(c4, "Spez. Kosten", fmt_de(spez_kosten_eur, 3), "€/m³")
-
-st.caption(
-    f"Spezifische Energiekosten: {fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
-    f"bei {fmt_de(strompreis, 2)} €/kWh Strompreis."
-)
-
-tab_bilanz, tab_vergleich = st.tabs(["Bilanz & Stoffströme", "Variantenvergleich"])
-
-with tab_bilanz:
-    if not df.empty:
-        df_anzeige = format_dataframe(
-            df,
-            ["Volumenstrom (m³/h)", "TDS (mg/L)", "Sulfat (mg/L)", "TDS-Fracht (g/h)"],
-            stellen=2,
-        )
-        st.dataframe(df_anzeige, width="stretch", hide_index=True)
-        st.download_button(
-            label="Bilanz als CSV herunterladen",
-            data=csv_export(df),
-            file_name="bilanz_brackwasser.csv",
-            mime="text/csv",
-        )
-
-        vol_fig = baue_volumenstrom_chart(df)
-        konz_fig = baue_konzentrations_chart(df)
-        if vol_fig is not None or konz_fig is not None:
-            col_vol, col_konz = st.columns(2)
-            if vol_fig is not None:
-                col_vol.plotly_chart(vol_fig, width="stretch")
-            if konz_fig is not None:
-                col_konz.plotly_chart(konz_fig, width="stretch")
-    else:
-        st.info("Keine Bilanzdaten verfügbar.")
-
-with tab_vergleich:
-    if not vergleich_df.empty:
-        st.subheader("Technologien und Gesamtergebnisse je Variante")
-        details = stufenvergleich(vergleich, vergleich_df)
-        zahlen = [c for c in details.columns if c not in ("Variante", "Stufe", "Status")]
-        ansicht = format_dataframe(details, zahlen, stellen=2)
-        gesamtzeilen = ansicht.index[ansicht["Stufe"] == "Gesamt"]
-        vergleich_anzeige = ansicht.style.set_properties(
-            subset=pd.IndexSlice[gesamtzeilen, :],
-            **{"background-color": "#E4F4F2", "color": "#124E52", "font-weight": "bold"})
-        st.dataframe(vergleich_anzeige, width="stretch", hide_index=True,
-                     height=38 + 35 * len(ansicht))
-        st.caption("Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, gesamt auf das Rohwasser. "
-                   "SEC und Stromkosten je m³ Permeat oder Diluat, gesamt je m³ fertiges Produktwasser. "
-                   "Das NF-Permeat umfasst Rückführung und Produktanteil. "
-                   "Bei 0 mg/L im Zulauf ist der jeweilige Rückhalt nicht definiert (–).")
-        var_fig = baue_varianten_chart(vergleich_df)
-        if var_fig is not None:
-            st.plotly_chart(var_fig, width="stretch")
-    else:
-        st.info("Kein Variantenvergleich verfügbar.")
+metric_safe(c4, "Stromkosten", fmt_de(spez_kosten_eur, 2), "€/m³")
