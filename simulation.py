@@ -343,6 +343,9 @@ def standard_parameter():
       nf_perm_produkt_anteil=0.0,  # 0..100 % des NF-Permeats ins Produkt, Rest zurück in Feed
       druck_interpolation=False,
       eta_pumpe=0.75,
+      brunnen_aktiv=True,
+      brunnen_foerderhoehe_m=10.0,
+      brunnen_eta_pumpe=0.75,
       nf_modul="B",
       bilanz_modus="korrekt",
       nf_energie_basis="zulauf",
@@ -351,27 +354,6 @@ def standard_parameter():
   )
 
 
-def standard_parameter():
-  return dict(
-      variante="UO + NF + FCDI",
-      nf=True,
-      fcdi=True,
-      v_feed=10.0,
-      tds_feed=1800.0,
-      so4_feed=300.0,
-      y_uo=60.0,
-      y_nf=50.0,
-      p_nf=12.0,
-      y_fcdi=65.0,
-      nf_perm_produkt_anteil=0.0,  # 0..100 % des NF-Permeats ins Produkt, Rest zurück in Feed
-      druck_interpolation=False,
-      eta_pumpe=0.75,
-      nf_modul="B",
-      bilanz_modus="korrekt",
-      nf_energie_basis="zulauf",
-      range_modus="extrapolieren",
-      strompreis=0.20,
-  )
 
 def mit_variante(p, name):
     q = copy.deepcopy(p)
@@ -521,10 +503,48 @@ def simuliere(p):
         p_nf = 0.0
         e_nf_spez_perm = 0.0
 
-    p_fc = fc["e_spec"] * vd if fcdi and not math.isnan(fc["e_spec"]) else (math.nan if fcdi else 0.0)
-    p_ges = p_uo + p_nf + p_fc
-    spez = {k: v / vp for k, v in (("UO", p_uo), ("NF", p_nf), ("FCDI", p_fc))}
-    spez["gesamt"] = p_ges / vp
+       p_fc = fc["e_spec"] * vd if fcdi and not math.isnan(fc["e_spec"]) else (math.nan if fcdi else 0.0)
+
+    # -----------------------------------------------------
+    # Brunnenförderung
+    # Förderstrom: v1 = Rohwasserstrom aus dem Brunnen
+    # Förderhöhe: 10 m (Parameter)
+    # Pumpenwirkungsgrad: 75 % (Parameter)
+    # -----------------------------------------------------
+    if p.get("brunnen_aktiv", True):
+        eta_brunnen = p["brunnen_eta_pumpe"]
+        if not (0 < eta_brunnen <= 1):
+            raise ValueError("Brunnen-Pumpenwirkungsgrad muss zwischen 0 und 1 liegen.")
+
+        p_brunnen = (
+            v1
+            * p["brunnen_foerderhoehe_m"]
+            * 9.81
+            / (3600.0 * eta_brunnen)
+        )
+    else:
+        p_brunnen = 0.0
+
+    # Gesamtleistung inklusive Brunnenförderung
+    p_ges = p_uo + p_nf + p_fc + p_brunnen
+
+    # Spezifische Energie bezogen auf 1 m³ Produktwasser
+    if vp > 0:
+        spez = {
+            "UO": p_uo / vp,
+            "NF": p_nf / vp,
+            "FCDI": p_fc / vp,
+            "Brunnen": p_brunnen / vp,
+        }
+        spez["gesamt"] = p_ges / vp
+    else:
+        spez = {
+            "UO": math.nan,
+            "NF": math.nan,
+            "FCDI": math.nan,
+            "Brunnen": math.nan,
+            "gesamt": math.nan,
+        }
 
     serie_chem = "niedrig" if s["c2"] < UO_REJ_GRENZE else "hoch"
     chem = dict(
@@ -576,6 +596,7 @@ def simuliere(p):
         p_uo_kw=p_uo,
         p_nf_kw=p_nf,
         p_fcdi_kw=p_fc,
+        p_brunnen_kw=p_brunnen,
         e_spez=spez,
         energiekosten_ct_m3=spez["gesamt"] * p["strompreis"] * 100.0,
         chemikalien=chem,
