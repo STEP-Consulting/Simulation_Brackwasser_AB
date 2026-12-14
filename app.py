@@ -1041,11 +1041,15 @@ with tab_vergleich:
 
        
 def baue_varianten_chart(vergleich_df):
-    """Vergleicht Ausbeute und Stromkosten mit zwei getrennten Y-Achsen."""
+    """Zeigt nur Ausbeute und Stromkosten mit zwei Y-Achsen."""
+
     if not isinstance(vergleich_df, pd.DataFrame) or vergleich_df.empty:
         return None
 
-    if "Status" not in vergleich_df.columns or "Variante" not in vergleich_df.columns:
+    if "Status" not in vergleich_df.columns:
+        return None
+
+    if "Variante" not in vergleich_df.columns:
         return None
 
     ok_df = vergleich_df[vergleich_df["Status"] == "OK"].copy()
@@ -1053,63 +1057,62 @@ def baue_varianten_chart(vergleich_df):
     if ok_df.empty:
         return None
 
-    # Benötigte Werte numerisch umwandeln
-    if "Ausbeute (%)" not in ok_df.columns or "Stromkosten (€/m³)" not in ok_df.columns:
+    ausbeute_col = "Ausbeute (%)"
+    kosten_col = "Stromkosten (€/m³)"
+
+    if ausbeute_col not in ok_df.columns or kosten_col not in ok_df.columns:
         return None
 
-    ausbeute = pd.to_numeric(ok_df["Ausbeute (%)"], errors="coerce")
-    stromkosten = pd.to_numeric(ok_df["Stromkosten (€/m³)"], errors="coerce")
+    ok_df[ausbeute_col] = pd.to_numeric(
+        ok_df[ausbeute_col], errors="coerce"
+    )
 
-    if ausbeute.notna().sum() == 0 or stromkosten.notna().sum() == 0:
-        return None
+    ok_df[kosten_col] = pd.to_numeric(
+        ok_df[kosten_col], errors="coerce"
+    )
 
-    # Diagramm mit sekundärer Y-Achse erstellen
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig = make_subplots(
+        specs=[[{"secondary_y": True}]]
+    )
 
-    # Balken 1: Ausbeute – linke Y-Achse
+    # Linke Y-Achse: Ausbeute
     fig.add_trace(
         go.Bar(
             name="Ausbeute",
             x=ok_df["Variante"],
-            y=ausbeute,
+            y=ok_df[ausbeute_col],
             marker_color="#159D91",
-            offsetgroup="ausbeute",
-            hovertemplate="%{x}<br>Ausbeute: %{y:.1f} %<extra></extra>",
         ),
         secondary_y=False,
     )
 
-    # Balken 2: Stromkosten – rechte Y-Achse
+    # Rechte Y-Achse: Stromkosten
     fig.add_trace(
         go.Bar(
             name="Stromkosten",
             x=ok_df["Variante"],
-            y=stromkosten,
+            y=ok_df[kosten_col],
             marker_color="#E69F45",
-            offsetgroup="stromkosten",
-            hovertemplate="%{x}<br>Stromkosten: %{y:.3f} €/m³<extra></extra>",
         ),
         secondary_y=True,
     )
 
     fig.update_layout(
+        title="Ausbeute und Stromkosten je Anlagenvariante",
         barmode="group",
-        title="Ausbeute und Stromkosten je Variante",
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
-        margin=dict(t=55, r=65, b=45, l=65),
+        plot_bgcolor="white",
+        paper_bgcolor="white",
         legend_title_text="",
+        margin=dict(t=55, r=70, b=50, l=70),
         xaxis_title="Anlagenvariante",
     )
 
-    # Linke Y-Achse
     fig.update_yaxes(
         title_text="Ausbeute (%)",
         secondary_y=False,
         rangemode="tozero",
     )
 
-    # Rechte Y-Achse
     fig.update_yaxes(
         title_text="Stromkosten (€/m³)",
         secondary_y=True,
