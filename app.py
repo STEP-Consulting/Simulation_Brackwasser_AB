@@ -94,9 +94,9 @@ st.markdown(
 # ============================================================
 # 2. HILFSFUNKTIONEN, SVG-FALLBACK & CACHING
 # ============================================================
-            format_func=lambda x: "NF-Zulauf" if x == "zulauf" else "NF-Permeat",
-            key="bw_nf_energie_basis",
-            disabled=not aktiv["nf"],
+format_func=lambda x: "NF-Zulauf" if x == "zulauf" else "NF-Permeat",
+key="bw_nf_energie_basis",
+disabled=not aktiv["nf"],
         )
 
     with st.expander("FCDI – kapazitive Deionisation", expanded=aktiv["fcdi"]):
