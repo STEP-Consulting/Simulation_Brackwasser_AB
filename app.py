@@ -950,12 +950,10 @@ st.write(f"- {w}")
 
 
 # ============================================================
-# 8. ERGEBNISDARSTELLUNG
 # 8. ERGEBNISDARSTELLUNG (FORTSETZUNG)
 # ============================================================
 
-spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
-spez_kosten_ct = _safe_float(kenn.get("energiekosten_ct_m3"), default=np.nan)
+
 st.divider()
 
 tab1, tab2 = st.tabs(["Stoffbilanz & Diagramme", "Varianten- & Stufenvergleich"])
