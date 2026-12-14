@@ -1067,7 +1067,6 @@ with tab2:
         st.info("Kein Stufenvergleich verfügbar.")
 
     st.subheader("Variantenvergleich: Ausbeute & Stromkosten")
- st.subheader("Variantenvergleich: Ausbeute & Stromkosten")
     if isinstance(vergleich_df, pd.DataFrame) and not vergleich_df.empty:
         fig_var = baue_varianten_chart(vergleich_df)
         if fig_var is not None:
