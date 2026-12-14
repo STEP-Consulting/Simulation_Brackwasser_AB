@@ -1102,40 +1102,57 @@ if warnungen:
 # Kennzahlen
 # ------------------------------------------------------------
 
+# ------------------------------------------------------------
+# Kennzahlen – vier Werte in der oberen Leiste
+# ------------------------------------------------------------
+
 spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
 spez_kosten_ct = _safe_float(
     kenn.get("energiekosten_ct_m3"),
     default=np.nan
 )
 
+e_spez_gesamt = _safe_float(
+    kenn.get("e_spez", {}).get("gesamt"),
+    default=np.nan
+)
+
 c1, c2, c3, c4 = st.columns(4)
 
 metric_safe(
-    c1, "Ausbeute gesamt",
-    fmt_de(kenn.get("ausbeute"), 1), "%"
+    c1,
+    "Ausbeute gesamt",
+    fmt_de(kenn.get("ausbeute"), 1),
+    "%"
 )
 
 metric_safe(
-    c2, "Produkt-TDS",
-    fmt_de(kenn.get("produkt_tds"), 1), "mg/L"
+    c2,
+    "Produkt-TDS",
+    fmt_de(kenn.get("tds_produkt"), 1),
+    "mg/L"
 )
 
 metric_safe(
-    c3, "Spez. Energie",
-    fmt_de(kenn.get("e_spez"), 2), "kWh/m³"
+    c3,
+    "Spez. Energie",
+    fmt_de(e_spez_gesamt, 3),
+    "kWh/m³"
 )
 
 metric_safe(
-    c4, "Spez. Kosten",
-    fmt_de(spez_kosten_eur, 3), "€/m³"
+    c4,
+    "Stromkosten",
+    fmt_de(spez_kosten_ct, 2),
+    "ct/m³"
 )
 
 st.caption(
     f"Spezifische Energiekosten: "
-    f"{fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
+    f"{fmt_de(spez_kosten_eur, 3)} €/m³ Produktwasser "
     f"bei {fmt_de(strompreis, 2)} €/kWh Strompreis."
 )
-st.write("VERFÜGBARE KENNZAHLEN:", kenn)
+
 # ------------------------------------------------------------
 # Tabs
 # ------------------------------------------------------------
