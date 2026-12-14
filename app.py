@@ -1135,7 +1135,7 @@ st.caption(
     f"{fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
     f"bei {fmt_de(strompreis, 2)} €/kWh Strompreis."
 )
-
+st.write("VERFÜGBARE KENNZAHLEN:", kenn)
 # ------------------------------------------------------------
 # Tabs
 # ------------------------------------------------------------
