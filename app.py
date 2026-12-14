@@ -949,84 +949,81 @@ if andere_warnungen:
             st.write(f"- {w}")
 
 
-# ============================================================
-# 8. ERGEBNISDARSTELLUNG
-# ============================================================
 
-warnungen = []
-if isinstance(res.get("warnungen"), list):
-    warnungen.extend(str(w) for w in res["warnungen"])
+def baue_varianten_chart(vergleich_df):
+    """Vergleicht Ausbeute und Stromkosten mit zwei getrennten Y-Achsen."""
+    if not isinstance(vergleich_df, pd.DataFrame) or vergleich_df.empty:
+        return None
 
-for var_name, eintrag in vergleich.items():
-    if isinstance(eintrag, dict) and isinstance(eintrag.get("warnungen"), list):
-        for w in eintrag["warnungen"]:
-            warnungen.append(f"{var_name}: {w}")
+    if "Status" not in vergleich_df.columns or "Variante" not in vergleich_df.columns:
+        return None
 
-if warnungen:
-    with st.expander(f"Hinweise und Modellwarnungen ({len(warnungen)})", expanded=False):
-        for w in warnungen:
-            st.write(f"- {w}")
+    ok_df = vergleich_df[vergleich_df["Status"] == "OK"].copy()
 
-spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
-spez_kosten_ct = _safe_float(kenn.get("energiekosten_ct_m3"), default=np.nan)
+    if ok_df.empty:
+        return None
 
-c1, c2, c3, c4 = st.columns(4)
-metric_safe(c1, "Ausbeute gesamt", fmt_de(kenn.get("ausbeute"), 1), "%")
-metric_safe(c2, "Produkt-TDS", fmt_de(kenn.get("tds_produkt"), 1), "mg/L")
-metric_safe(c3, "Spez. Energie", fmt_de(e_spez.get("gesamt"), 2), "kWh/m³")
-metric_safe(c4, "Spez. Kosten", fmt_de(spez_kosten_eur, 3), "€/m³")
+    # Benötigte Werte numerisch umwandeln
+    if "Ausbeute (%)" not in ok_df.columns or "Stromkosten (€/m³)" not in ok_df.columns:
+        return None
 
-st.caption(
-    f"Spezifische Energiekosten: {fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
-    f"bei {fmt_de(strompreis, 2)} €/kWh Strompreis."
-)
+    ausbeute = pd.to_numeric(ok_df["Ausbeute (%)"], errors="coerce")
+    stromkosten = pd.to_numeric(ok_df["Stromkosten (€/m³)"], errors="coerce")
 
-tab_bilanz, tab_vergleich = st.tabs(["Bilanz & Stoffströme", "Variantenvergleich"])
+    if ausbeute.notna().sum() == 0 or stromkosten.notna().sum() == 0:
+        return None
 
-with tab_bilanz:
-    if not df.empty:
-        df_anzeige = format_dataframe(
-            df,
-            ["Volumenstrom (m³/h)", "TDS (mg/L)", "Sulfat (mg/L)", "TDS-Fracht (g/h)"],
-            stellen=2,
-        )
-        st.dataframe(df_anzeige, width="stretch", hide_index=True)
-        st.download_button(
-            label="Bilanz als CSV herunterladen",
-            data=csv_export(df),
-            file_name="bilanz_brackwasser.csv",
-            mime="text/csv",
-        )
+    # Diagramm mit sekundärer Y-Achse erstellen
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
 
-        vol_fig = baue_volumenstrom_chart(df)
-        konz_fig = baue_konzentrations_chart(df)
-        if vol_fig is not None or konz_fig is not None:
-            col_vol, col_konz = st.columns(2)
-            if vol_fig is not None:
-                col_vol.plotly_chart(vol_fig, width="stretch")
-            if konz_fig is not None:
-                col_konz.plotly_chart(konz_fig, width="stretch")
-    else:
-        st.info("Keine Bilanzdaten verfügbar.")
+    # Balken 1: Ausbeute – linke Y-Achse
+    fig.add_trace(
+        go.Bar(
+            name="Ausbeute",
+            x=ok_df["Variante"],
+            y=ausbeute,
+            marker_color="#159D91",
+            offsetgroup="ausbeute",
+            hovertemplate="%{x}<br>Ausbeute: %{y:.1f} %<extra></extra>",
+        ),
+        secondary_y=False,
+    )
 
-with tab_vergleich:
-    if not vergleich_df.empty:
-        st.subheader("Technologien und Gesamtergebnisse je Variante")
-        details = stufenvergleich(vergleich, vergleich_df)
-        zahlen = [c for c in details.columns if c not in ("Variante", "Stufe", "Status")]
-        ansicht = format_dataframe(details, zahlen, stellen=2)
-        gesamtzeilen = ansicht.index[ansicht["Stufe"] == "Gesamt"]
-        vergleich_anzeige = ansicht.style.set_properties(
-            subset=pd.IndexSlice[gesamtzeilen, :],
-            **{"background-color": "#E4F4F2", "color": "#124E52", "font-weight": "bold"})
-        st.dataframe(vergleich_anzeige, width="stretch", hide_index=True,
-                     height=38 + 35 * len(ansicht))
-        st.caption("Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, gesamt auf das Rohwasser. "
-                   "SEC und Stromkosten je m³ Permeat oder Diluat, gesamt je m³ fertiges Produktwasser. "
-                   "Das NF-Permeat umfasst Rückführung und Produktanteil. "
-                   "Bei 0 mg/L im Zulauf ist der jeweilige Rückhalt nicht definiert (–).")
-        var_fig = baue_varianten_chart(vergleich_df)
-        if var_fig is not None:
-            st.plotly_chart(var_fig, width="stretch")
-    else:
-        st.info("Kein Variantenvergleich verfügbar.")
+    # Balken 2: Stromkosten – rechte Y-Achse
+    fig.add_trace(
+        go.Bar(
+            name="Stromkosten",
+            x=ok_df["Variante"],
+            y=stromkosten,
+            marker_color="#E69F45",
+            offsetgroup="stromkosten",
+            hovertemplate="%{x}<br>Stromkosten: %{y:.3f} €/m³<extra></extra>",
+        ),
+        secondary_y=True,
+    )
+
+    fig.update_layout(
+        barmode="group",
+        title="Ausbeute und Stromkosten je Variante",
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF",
+        margin=dict(t=55, r=65, b=45, l=65),
+        legend_title_text="",
+        xaxis_title="Anlagenvariante",
+    )
+
+    # Linke Y-Achse
+    fig.update_yaxes(
+        title_text="Ausbeute (%)",
+        secondary_y=False,
+        rangemode="tozero",
+    )
+
+    # Rechte Y-Achse
+    fig.update_yaxes(
+        title_text="Stromkosten (€/m³)",
+        secondary_y=True,
+        rangemode="tozero",
+    )
+
+    return fig
