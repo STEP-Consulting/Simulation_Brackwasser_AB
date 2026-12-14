@@ -1021,10 +1021,24 @@ with tab_vergleich:
             **{"background-color": "#E4F4F2", "color": "#124E52", "font-weight": "bold"})
         st.dataframe(vergleich_anzeige, width="stretch", hide_index=True,
                      height=38 + 35 * len(ansicht))
-        st.caption("Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, gesamt auf das Rohwasser. "
-                   "SEC und Stromkosten je m³ Permeat oder Diluat, gesamt je m³ fertiges Produktwasser. "
-                   "Das NF-Permeat umfasst Rückführung und Produktanteil. "
-                   "Bei 0 mg/L im Zulauf ist der jeweilige Rückhalt nicht definiert (–).")
+       
+        st.caption(
+            "Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, gesamt auf "
+            "das Rohwasser. SEC und Stromkosten je m³ Permeat oder Diluat, "
+            "gesamt je m³ fertiges Produktwasser. Das NF-Permeat umfasst "
+            "Rückführung und Produktanteil. Bei 0 mg/L im Zulauf ist der "
+            "jeweilige Rückhalt nicht definiert (–)."
+        )
+
+        var_fig = baue_varianten_chart(vergleich_df)
+
+        if var_fig is not None:
+            st.plotly_chart(var_fig, width="stretch")
+        else:
+            st.warning("Kein Varianten-Diagramm verfügbar.")
+    else:
+        st.info("Kein Variantenvergleich verfügbar.")
+
        
 def baue_varianten_chart(vergleich_df):
     """Vergleicht Ausbeute und Stromkosten mit zwei getrennten Y-Achsen."""
