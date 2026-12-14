@@ -503,7 +503,7 @@ def simuliere(p):
         p_nf = 0.0
         e_nf_spez_perm = 0.0
 
-       p_fc = fc["e_spec"] * vd if fcdi and not math.isnan(fc["e_spec"]) else (math.nan if fcdi else 0.0)
+    p_fc = fc["e_spec"] * vd if fcdi and not math.isnan(fc["e_spec"]) else (math.nan if fcdi else 0.0)
 
     # -----------------------------------------------------
     # Brunnenförderung

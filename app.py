@@ -842,14 +842,27 @@ if p_default.get("variante") not in varianten:
         "sim.VARIANTEN enthalten."
     )
 
+
+def reset_simulation_inputs():
+    # Nur die Eingaben, nicht die Auswahl des Anlagenkonzepts, zuruecksetzen.
+    defaults = sim.standard_parameter()
+    for name in (
+        "v_feed", "tds_feed", "so4_feed", "y_uo", "p_nf", "y_nf",
+        "nf_modul", "nf_energie_basis", "y_fcdi", "strompreis",
+        "bilanz_modus", "range_modus",
+    ):
+        st.session_state["bw_" + name] = defaults[name]
+    st.session_state["bw_nf_perm_prod_anteil"] = defaults["nf_perm_produkt_anteil"]
+    st.session_state["bw_eta_pumpe"] = round(defaults["eta_pumpe"] * 100)
+
+
 with st.sidebar:
     st.header("Simulationseingaben")
-
-    if st.button("Standardwerte wiederherstellen", use_container_width=True):
-        for key in list(st.session_state.keys()):
-            if key.startswith("bw_"):
-                del st.session_state[key]
-        st.rerun()
+    st.button(
+        "Standardwerte wiederherstellen",
+        on_click=reset_simulation_inputs,
+        use_container_width=True,
+    )
 
     st.subheader("Anlagenkonzept")
     variante = st.selectbox(
