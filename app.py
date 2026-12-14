@@ -818,15 +818,16 @@ with st.sidebar:
         )
 
     with st.expander("FCDI – kapazitive Deionisation", expanded=aktiv["fcdi"]):
-        y_fcdi = st.slider(
+      y_fcdi = st.slider(
             "FCDI-Ausbeute (%)",
-            min_value=1.0,
-            max_value=99.0,
-            value=_clamp(p_default["y_fcdi"], 1.0, 99.0),
-            step=1.0,
+            min_value=50.0,
+            max_value=83.4,
+            value=_clamp(p_default["y_fcdi"], 50.0, 83.4),
+            step=0.5,
             key="bw_y_fcdi",
             disabled=not aktiv["fcdi"],
         )
+        st.caption("Messbereich FCDI: 50,0–83,4 % Ausbeute")
 
     with st.expander("Energie, Bilanzierung und Modell", expanded=False):
         eta_default_pct = int(round(_clamp(float(p_default["eta_pumpe"]) * 100.0, 60.0, 80.0)))
@@ -926,33 +927,49 @@ if not isinstance(vergleich, dict):
 
 vergleich_df = vergleiche_als_dataframe(vergleich)
 
-for var_name, eintrag in vergleich.items():
-    if not isinstance(eintrag, dict):
-        continue
-    var_warnungen = eintrag.get("warnungen") or []
-    if "fehler" in eintrag:
-        st.error(f"**{var_name}:** {eintrag['fehler']}")
-    elif var_warnungen:
-        st.warning(f"**{var_name}:** " + " | ".join(str(w) for w in var_warnungen))
+eigene_warnungen = [str(w) for w in (res.get("warnungen") or [])]
+andere_warnungen = []
+fehler_meldungen = []
 
+for var_name, eintrag in vergleich.items():
+  if not isinstance(eintrag, dict):
+    continue
+  if "fehler" in eintrag:
+    fehler_meldungen.append(f"**{var_name}:** {eintrag['fehler']}")
+    continue
+  for w in eintrag.get("warnungen") or []:
+    w_str = str(w)
+    if var_name == variante:
+      if w_str not in eigene_warnungen:
+        eigene_warnungen.append(w_str)
+    else:
+      andere_warnungen.append(f"{var_name}: {w_str}")
+
+eigene_warnungen = list(dict.fromkeys(eigene_warnungen))
+andere_warnungen = list(dict.fromkeys(andere_warnungen))
+
+for f in fehler_meldungen:
+  st.error(f)
+
+if eigene_warnungen:
+  with st.expander(
+      f"Hinweise zur gewählten Variante ({len(eigene_warnungen)})",
+      expanded=True,
+  ):
+    for w in eigene_warnungen:
+      st.write(f"- {w}")
+
+if andere_warnungen:
+  with st.expander(
+      f"Hinweise zu weiteren Vergleichsvarianten ({len(andere_warnungen)})",
+      expanded=False,
+  ):
+    for w in andere_warnungen:
+      st.write(f"- {w}")
 
 # ============================================================
 # 8. ERGEBNISDARSTELLUNG
 # ============================================================
-
-warnungen = []
-if isinstance(res.get("warnungen"), list):
-    warnungen.extend(str(w) for w in res["warnungen"])
-
-for var_name, eintrag in vergleich.items():
-    if isinstance(eintrag, dict) and isinstance(eintrag.get("warnungen"), list):
-        for w in eintrag["warnungen"]:
-            warnungen.append(f"{var_name}: {w}")
-
-if warnungen:
-    with st.expander(f"Hinweise und Modellwarnungen ({len(warnungen)})", expanded=False):
-        for w in warnungen:
-            st.write(f"- {w}")
 
 spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
 spez_kosten_ct = _safe_float(kenn.get("energiekosten_ct_m3"), default=np.nan)
