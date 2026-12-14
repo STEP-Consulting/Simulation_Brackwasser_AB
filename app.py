@@ -986,11 +986,13 @@ for var_name, eintrag in vergleich.items():
         st.warning(f"**{var_name}:** " + " | ".join(str(w) for w in var_warnungen))
 
 
+
 # ============================================================
-# 8. ERGEBNISDARSTELLUNG
+# 8. ERGEBNISSE, BILANZ UND VARIANTENVERGLEICH
 # ============================================================
 
 warnungen = []
+
 if isinstance(res.get("warnungen"), list):
     warnungen.extend(str(w) for w in res["warnungen"])
 
@@ -1000,32 +1002,81 @@ for var_name, eintrag in vergleich.items():
             warnungen.append(f"{var_name}: {w}")
 
 if warnungen:
-    with st.expander(f"Hinweise und Modellwarnungen ({len(warnungen)})", expanded=False):
+    with st.expander(
+        f"Hinweise und Modellwarnungen ({len(warnungen)})",
+        expanded=False
+    ):
         for w in warnungen:
             st.write(f"- {w}")
 
-spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
-spez_kosten_ct = _safe_float(kenn.get("energiekosten_ct_m3"), default=np.nan)
 
-c1, c2, = st.columns(2)
-metric_safe(c1, "Ausbeute gesamt", fmt_de(kenn.get("ausbeute"), 1), "%")
-metric_safe(c4, "Spez. Kosten", fmt_de(spez_kosten_eur, 3), "€/m³")
+# ------------------------------------------------------------
+# Kennzahlen
+# ------------------------------------------------------------
+
+spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
+spez_kosten_ct = _safe_float(
+    kenn.get("energiekosten_ct_m3"),
+    default=np.nan
+)
+
+c1, c2 = st.columns(2)
+
+metric_safe(
+    c1,
+    "Ausbeute gesamt",
+    fmt_de(kenn.get("ausbeute"), 1),
+    "%"
+)
+
+metric_safe(
+    c2,
+    "Spez. Kosten",
+    fmt_de(spez_kosten_eur, 3),
+    "€/m³"
+)
 
 st.caption(
-    f"Spezifische Energiekosten: {fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
+    f"Spezifische Energiekosten: "
+    f"{fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
     f"bei {fmt_de(strompreis, 2)} €/kWh Strompreis."
 )
 
-tab_bilanz, tab_vergleich = st.tabs(["Bilanz & Stoffströme", "Variantenvergleich"])
+
+# ------------------------------------------------------------
+# Tabs
+# ------------------------------------------------------------
+
+tab_bilanz, tab_vergleich = st.tabs(
+    ["Bilanz & Stoffströme", "Variantenvergleich"]
+)
+
+
+# ============================================================
+# TAB 1: BILANZ UND STOFFSTRÖME
+# ============================================================
 
 with tab_bilanz:
+
     if not df.empty:
+
         df_anzeige = format_dataframe(
             df,
-            ["Volumenstrom (m³/h)", "TDS (mg/L)", "Sulfat (mg/L)", "TDS-Fracht (g/h)"],
+            [
+                "Volumenstrom (m³/h)",
+                "TDS (mg/L)",
+                "Sulfat (mg/L)",
+                "TDS-Fracht (g/h)"
+            ],
             stellen=2,
         )
-        st.dataframe(df_anzeige, width="stretch", hide_index=True)
+
+        st.dataframe(
+            df_anzeige,
+            width="stretch",
+            hide_index=True
+        )
+
         st.download_button(
             label="Bilanz als CSV herunterladen",
             data=csv_export(df),
@@ -1035,41 +1086,98 @@ with tab_bilanz:
 
         vol_fig = baue_volumenstrom_chart(df)
         konz_fig = baue_konzentrations_chart(df)
+
         if vol_fig is not None or konz_fig is not None:
+
             col_vol, col_konz = st.columns(2)
+
             if vol_fig is not None:
-                col_vol.plotly_chart(vol_fig, width="stretch")
+                col_vol.plotly_chart(
+                    vol_fig,
+                    width="stretch"
+                )
+
             if konz_fig is not None:
-                col_konz.plotly_chart(konz_fig, width="stretch")
+                col_konz.plotly_chart(
+                    konz_fig,
+                    width="stretch"
+                )
+
     else:
         st.info("Keine Bilanzdaten verfügbar.")
 
+
+# ============================================================
+# TAB 2: VARIANTENVERGLEICH
+# ============================================================
+
 with tab_vergleich:
+
     if not vergleich_df.empty:
-        st.subheader("Technologien und Gesamtergebnisse je Variante")
-        details = stufenvergleich(vergleich, vergleich_df)
-        zahlen = [c for c in details.columns if c not in ("Variante", "Stufe", "Status")]
-        ansicht = format_dataframe(details, zahlen, stellen=2)
-        gesamtzeilen = ansicht.index[ansicht["Stufe"] == "Gesamt"]
+
+        st.subheader(
+            "Technologien und Gesamtergebnisse je Variante"
+        )
+
+        details = stufenvergleich(
+            vergleich,
+            vergleich_df
+        )
+
+        zahlen = [
+            c for c in details.columns
+            if c not in ("Variante", "Stufe", "Status")
+        ]
+
+        ansicht = format_dataframe(
+            details,
+            zahlen,
+            stellen=2
+        )
+
+        gesamtzeilen = ansicht.index[
+            ansicht["Stufe"] == "Gesamt"
+        ]
+
         vergleich_anzeige = ansicht.style.set_properties(
             subset=pd.IndexSlice[gesamtzeilen, :],
-            **{"background-color": "#E4F4F2", "color": "#124E52", "font-weight": "bold"},
+            **{
+                "background-color": "#E4F4F2",
+                "color": "#124E52",
+                "font-weight": "bold"
+            },
         )
+
         st.dataframe(
             vergleich_anzeige,
             width="stretch",
             hide_index=True,
             height=38 + 35 * len(ansicht),
         )
+
         st.caption(
-            "Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, gesamt auf das Rohwasser. "
-            "SEC und Stromkosten je m³ Permeat oder Diluat, gesamt je m³ fertiges Produktwasser. "
+            "Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, "
+            "gesamt auf das Rohwasser. "
+            "SEC und Stromkosten je m³ Permeat oder Diluat, "
+            "gesamt je m³ fertiges Produktwasser. "
             "Das NF-Permeat umfasst Rückführung und Produktanteil. "
-            "Bei 0 mg/L im Zulauf ist der jeweilige Rückhalt nicht definiert (–)."
+            "Bei 0 mg/L im Zulauf ist der jeweilige Rückhalt "
+            "nicht definiert (–)."
         )
+
+        # ----------------------------------------------------
+        # Diagramm: Ausbeute und Stromkosten
+        # ----------------------------------------------------
+
         var_fig = baue_varianten_chart(vergleich_df)
+
         if var_fig is not None:
-            st.plotly_chart(var_fig, width="stretch")
+            st.plotly_chart(
+                var_fig,
+                width="stretch"
+            )
+
     else:
         st.info("Kein Variantenvergleich verfügbar.")
-       
+
+
