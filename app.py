@@ -735,7 +735,7 @@ def baue_varianten_chart(vergleich_df):
             name="Ausbeute",
             x=ok_df["Variante"],
             y=ok_df["Ausbeute (%)"],
-           marker_color="#397A9B",
+           marker_color="#2563A6",
             offsetgroup="ausbeute",
             hovertemplate=(
                 "%{x}<br>"
@@ -752,7 +752,7 @@ def baue_varianten_chart(vergleich_df):
             name="Stromkosten",
             x=ok_df["Variante"],
             y=ok_df["Stromkosten (€/m³)"],
-            marker_color="#E69F45",
+            marker_color="#8EC5E8",
             offsetgroup="stromkosten",
             hovertemplate=(
                 "%{x}<br>"
