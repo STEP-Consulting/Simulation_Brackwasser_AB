@@ -334,7 +334,7 @@ def standard_parameter():
         nf=True,
         fcdi=True,
         v_feed=10.0,
-        tds_feed=1000.0,
+        tds_feed=1500.0,
         so4_feed=200.0,
         y_uo=55.0,
         y_nf=50.0,
