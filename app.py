@@ -1108,20 +1108,26 @@ spez_kosten_ct = _safe_float(
     default=np.nan
 )
 
-c1, c2 = st.columns(2)
+c1, c2, c3, c4 = st.columns(4)
 
 metric_safe(
-    c1,
-    "Ausbeute gesamt",
-    fmt_de(kenn.get("ausbeute"), 1),
-    "%"
+    c1, "Ausbeute gesamt",
+    fmt_de(kenn.get("ausbeute"), 1), "%"
 )
 
 metric_safe(
-    c2,
-    "Spez. Kosten",
-    fmt_de(spez_kosten_eur, 3),
-    "€/m³"
+    c2, "Produkt-TDS",
+    fmt_de(kenn.get("produkt_tds"), 1), "mg/L"
+)
+
+metric_safe(
+    c3, "Spez. Energie",
+    fmt_de(kenn.get("sec"), 2), "kWh/m³"
+)
+
+metric_safe(
+    c4, "Spez. Kosten",
+    fmt_de(spez_kosten_eur, 3), "€/m³"
 )
 
 st.caption(
@@ -1129,7 +1135,6 @@ st.caption(
     f"{fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
     f"bei {fmt_de(strompreis, 2)} €/kWh Strompreis."
 )
-
 
 # ------------------------------------------------------------
 # Tabs
