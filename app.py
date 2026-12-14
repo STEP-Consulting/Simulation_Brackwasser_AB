@@ -702,6 +702,19 @@ with st.sidebar:
                 del st.session_state[key]
         st.rerun()
 
+    if hasattr(sim, "SZENARIEN"):
+      szenario_namen = list(sim.SZENARIEN.keys())
+      gewaehltes_szenario = st.selectbox(
+          "Szenario laden",
+          ["– Manuell / Standard –"] + szenario_namen,
+          key="bw_szenario_auswahl",
+      )
+      if gewaehltes_szenario != "– Manuell / Standard –":
+        if st.button("Szenario anwenden", width="stretch"):
+          for k, v in sim.SZENARIEN[gewaehltes_szenario].items():
+            st.session_state[f"bw_{k}"] = v
+          st.rerun()
+
     st.subheader("Anlagenkonzept")
     variante = st.selectbox(
         "Anlagenvariante",
