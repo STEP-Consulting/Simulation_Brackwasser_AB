@@ -16,10 +16,10 @@ import os
 
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
+import plotly.express as px
 
 import simulation as sim
 
