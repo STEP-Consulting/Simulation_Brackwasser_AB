@@ -672,43 +672,129 @@ def baue_konzentrations_chart(dataframe):
     return fig
 
 
+
 def baue_varianten_chart(vergleich_df):
-    """Erstellt ein Balkendiagramm zum Variantenvergleich."""
+    """Balkendiagramm: Ausbeute links, Stromkosten rechts."""
+
     if not isinstance(vergleich_df, pd.DataFrame) or vergleich_df.empty:
         return None
+
     if "Status" not in vergleich_df.columns or "Variante" not in vergleich_df.columns:
         return None
-    ok_df = vergleich_df[vergleich_df["Status"] == "OK"].copy()
+
+    # Nur erfolgreiche Varianten berücksichtigen
+    ok_df = vergleich_df[
+        vergleich_df["Status"] == "OK"
+    ].copy()
+
     if ok_df.empty:
         return None
-    ziel_spalten = [
-        col
-        for col in [
-            "Ausbeute (%)",
-            "Produkt-TDS (mg/L)",
-            "Spez. Energie (kWh/m³)",
-            "Stromkosten (€/m³)",
-        ]
-        if col in ok_df.columns and pd.to_numeric(ok_df[col], errors="coerce").notna().any()
-    ]
-    if not ziel_spalten:
+
+    # Nur Gesamtwerte verwenden, falls Stufen vorhanden sind
+    if "Stufe" in ok_df.columns:
+        gesamt_df = ok_df[
+            ok_df["Stufe"].astype(str).str.strip().str.lower() == "gesamt"
+        ].copy()
+
+        if not gesamt_df.empty:
+            ok_df = gesamt_df
+
+    # Numerische Werte sicher umwandeln
+    ok_df["Ausbeute (%)"] = pd.to_numeric(
+        ok_df["Ausbeute (%)"], errors="coerce"
+    )
+
+    ok_df["Stromkosten (€/m³)"] = pd.to_numeric(
+        ok_df["Stromkosten (€/m³)"], errors="coerce"
+    )
+
+    # Nur Varianten mit gültigen Werten
+    ok_df = ok_df.dropna(
+        subset=["Ausbeute (%)", "Stromkosten (€/m³)"]
+    )
+
+    # Doppelte Varianten vermeiden
+    ok_df = ok_df.drop_duplicates(
+        subset=["Variante"],
+        keep="first"
+    )
+
+    if ok_df.empty:
         return None
-    fig = go.Figure()
-    for col in ziel_spalten:
-        fig.add_trace(
-            go.Bar(
-                name=col,
-                x=ok_df["Variante"],
-                y=pd.to_numeric(ok_df[col], errors="coerce"),
-            )
-        )
+
+    # Zwei Y-Achsen erstellen
+    fig = make_subplots(
+        specs=[[{"secondary_y": True}]]
+    )
+
+    # BALKEN 1: AUSBEUTE (LINKE Y-ACHSE)
+    fig.add_trace(
+        go.Bar(
+            name="Ausbeute",
+            x=ok_df["Variante"],
+            y=ok_df["Ausbeute (%)"],
+            marker_color="#159D91",
+            offsetgroup="ausbeute",
+            hovertemplate=(
+                "%{x}<br>"
+                "Ausbeute: %{y:.2f} %"
+                "<extra></extra>"
+            ),
+        ),
+        secondary_y=False,
+    )
+
+    # BALKEN 2: STROMKOSTEN (RECHTE Y-ACHSE)
+    fig.add_trace(
+        go.Bar(
+            name="Stromkosten",
+            x=ok_df["Variante"],
+            y=ok_df["Stromkosten (€/m³)"],
+            marker_color="#E69F45",
+            offsetgroup="stromkosten",
+            hovertemplate=(
+                "%{x}<br>"
+                "Stromkosten: %{y:.3f} €/m³"
+                "<extra></extra>"
+            ),
+        ),
+        secondary_y=True,
+    )
+
+    # Layout
     fig.update_layout(
         barmode="group",
-        title="Variantenvergleich ausgewählter Kennzahlen",
+        title="Ausbeute und Stromkosten je Variante",
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        margin=dict(t=45, r=20, b=35, l=20),
+        height=500,
+        margin=dict(t=70, r=80, b=70, l=80),
+        legend=dict(
+            orientation="h",
+            y=1.12,
+            x=0.5,
+            xanchor="center",
+        ),
     )
+
+    # Linke Y-Achse
+    fig.update_yaxes(
+        title_text="Ausbeute (%)",
+        secondary_y=False,
+        rangemode="tozero",
+    )
+
+    # Rechte Y-Achse
+    fig.update_yaxes(
+        title_text="Stromkosten (€/m³)",
+        secondary_y=True,
+        rangemode="tozero",
+    )
+
+    fig.update_xaxes(
+        title_text="Variante",
+    )
+
     return fig
 
 
