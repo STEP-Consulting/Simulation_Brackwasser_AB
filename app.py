@@ -99,8 +99,8 @@ key="bw_nf_energie_basis",
 disabled=not aktiv["nf"],
 
 
-    with st.expander("FCDI – kapazitive Deionisation", expanded=aktiv["fcdi"]):
-        y_fcdi = st.slider(
+with st.expander("FCDI – kapazitive Deionisation", expanded=aktiv["fcdi"]):
+     y_fcdi = st.slider(
             "FCDI-Ausbeute (%)",
             min_value=50.0,
             max_value=83.4,
@@ -111,7 +111,7 @@ disabled=not aktiv["nf"],
         )
         st.caption("Messbereich FCDI: 50,0–83,4 % Ausbeute")
 
-    with st.expander("Energie, Bilanzierung und Modell", expanded=False):
+with st.expander("Energie, Bilanzierung und Modell", expanded=False):
         eta_default_pct = int(round(_clamp(float(p_default["eta_pumpe"]) * 100.0, 60.0, 80.0)))
         eta_pumpe = (
             st.slider(
