@@ -315,7 +315,7 @@ def fcdi_eigenschaften(tds, ausbeute_pct, range_modus="extrapolieren", excel=Fal
         )
     if not (FCDI_AUSBEUTE_DATEN[0] <= ausbeute_pct <= FCDI_AUSBEUTE_DATEN[1]):
         warn.append(
-            f"FCDI: Ausbeute {ausbeute_pct:.0f} % außerhalb des Datenbereichs 50–83 % (Excel erlaubt 50–90 %)."
+            f"FCDI: Ausbeute {ausbeute_pct:.0f} % außerhalb des Datenbereichs 50–83 %."
         )
     if in_hoch:
         warn.append(
