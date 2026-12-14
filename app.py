@@ -1047,16 +1047,6 @@ with tab1:
         metric_safe(e3, "Spez. Energie FCDI", fmt_de(e_spez.get("FCDI"), 2), "kWh/m³")
 
 with tab2:
-    st.subheader("Variantenvergleich: Ausbeute & Stromkosten")
-    if isinstance(vergleich_df, pd.DataFrame) and not vergleich_df.empty:
-        fig_var = baue_varianten_chart(vergleich_df)
-        if fig_var is not None:
-            st.plotly_chart(fig_var, width="stretch")
-        else:
-            st.info("Kein Varianten-Diagramm verfügbar.")
-    else:
-        st.info("Kein Variantenvergleich verfügbar.")
-
     st.subheader("Stufenvergleich")
     stufen_df = stufenvergleich(vergleich, vergleich_df)
     if isinstance(stufen_df, pd.DataFrame) and not stufen_df.empty:
@@ -1072,6 +1062,19 @@ with tab2:
             ],
             stellen=2,
         )
+        st.dataframe(stufen_anzeige, width="stretch", hide_index=True)
+    else:
+        st.info("Kein Stufenvergleich verfügbar.")
+
+    st.subheader("Variantenvergleich: Ausbeute & Stromkosten")
+    if isinstance(vergleich_df, pd.DataFrame) and not vergleich_df.empty:
+        fig_var = baue_varianten_chart(vergleich_df)
+        if fig_var is not None:
+            st.plotly_chart(fig_var, width="stretch")
+        else:
+            st.info("Kein Varianten-Diagramm verfügbar.")
+    else:
+        st.info("Kein Variantenvergleich verfügbar.")
         st.dataframe(stufen_anzeige, width="stretch", hide_index=True)
     else:
         st.info("Kein Stufenvergleich verfügbar.")
