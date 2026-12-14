@@ -1007,10 +1007,8 @@ if warnungen:
 spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
 spez_kosten_ct = _safe_float(kenn.get("energiekosten_ct_m3"), default=np.nan)
 
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, = st.columns(2)
 metric_safe(c1, "Ausbeute gesamt", fmt_de(kenn.get("ausbeute"), 1), "%")
-metric_safe(c2, "Produkt-TDS", fmt_de(kenn.get("tds_produkt"), 1), "mg/L")
-metric_safe(c3, "Spez. Energie", fmt_de(e_spez.get("gesamt"), 2), "kWh/m³")
 metric_safe(c4, "Spez. Kosten", fmt_de(spez_kosten_eur, 3), "€/m³")
 
 st.caption(
