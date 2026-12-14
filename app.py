@@ -1031,8 +1031,8 @@ else:
 
 st.divider()
 
-tab_bilanz, tab_vergleich, tab_stufen = st.tabs(
-    ["Stoffbilanz & Diagramme", "Variantenvergleich", "Stufenanalyse"]
+tab_bilanz, tab_vergleich = st.tabs(
+    ["Stoffbilanz & Diagramme", "Variantenvergleich"]
 )
 
 with tab_bilanz:
