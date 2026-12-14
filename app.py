@@ -995,6 +995,7 @@ for var_name, eintrag in vergleich.items():
         st.warning(f"**{var_name}:** " + " | ".join(str(w) for w in var_warnungen))
 
 
+
 # ============================================================
 # 8. ERGEBNISDARSTELLUNG
 # ============================================================
@@ -1015,83 +1016,76 @@ if warnungen:
 
 spez_kosten_eur = hole_spez_kosten_eur_m3(kenn, strompreis)
 spez_kosten_ct = _safe_float(kenn.get("energiekosten_ct_m3"), default=np.nan)
-sec_gesamt = finde_wert(kenn, ["sec_kwh_m3", "spez_energie_kwh_m3", "sec"]) or e_spez.get("gesamt")
-tds_prod = finde_wert(kenn, ["tds_produkt", "produkt_tds_mg_l"])
 
 c1, c2, c3, c4 = st.columns(4)
 metric_safe(c1, "Ausbeute gesamt", fmt_de(kenn.get("ausbeute"), 1), "%")
-metric_safe(c2, "Produkt-TDS", fmt_de(tds_prod, 1), "mg/L")
-metric_safe(c3, "Spez. Energie", fmt_de(sec_gesamt, 2), "kWh/m³")
-if np.isfinite(spez_kosten_eur):
-    metric_safe(c4, "Stromkosten", fmt_de(spez_kosten_eur, 2), "€/m³")
-elif np.isfinite(spez_kosten_ct):
-    metric_safe(c4, "Stromkosten", fmt_de(spez_kosten_ct, 1), "ct/m³")
-else:
-    metric_safe(c4, "Stromkosten", "–")
+metric_safe(c2, "Produkt-TDS", fmt_de(kenn.get("tds_produkt"), 1), "mg/L")
+metric_safe(c3, "Spez. Energie", fmt_de(e_spez.get("gesamt"), 2), "kWh/m³")
+metric_safe(c4, "Spez. Kosten", fmt_de(spez_kosten_eur, 3), "€/m³")
 
-st.divider()
-
-tab_bilanz, tab_vergleich = st.tabs(
-    ["Stoffbilanz & Diagramme", "Variantenvergleich"]
+st.caption(
+    f"Spezifische Energiekosten: {fmt_de(spez_kosten_ct, 1)} ct/m³ Produktwasser "
+    f"bei {fmt_de(strompreis, 2)} €/kWh Strompreis."
 )
+
+tab_bilanz, tab_vergleich = st.tabs(["Bilanz & Stoffströme", "Variantenvergleich"])
 
 with tab_bilanz:
     if not df.empty:
-        num_cols = list(df.select_dtypes(include=[np.number]).columns)
-        st.dataframe(format_dataframe(df, num_cols, 2), use_container_width=True)
+        df_anzeige = format_dataframe(
+            df,
+            ["Volumenstrom (m³/h)", "TDS (mg/L)", "Sulfat (mg/L)", "TDS-Fracht (g/h)"],
+            stellen=2,
+        )
+        st.dataframe(df_anzeige, width="stretch", hide_index=True)
         st.download_button(
-            "Stoffbilanz als CSV herunterladen",
+            label="Bilanz als CSV herunterladen",
             data=csv_export(df),
-            file_name=f"stoffbilanz_{variante}.csv",
+            file_name="bilanz_brackwasser.csv",
             mime="text/csv",
         )
-    else:
-        st.info("Keine Stoffbilanzdaten verfügbar.")
 
-    col_ch1, col_ch2 = st.columns(2)
-    with col_ch1:
-        fig_vol = baue_volumenstrom_chart(df)
-        if fig_vol is not None:
-            st.plotly_chart(fig_vol, use_container_width=True)
-    with col_ch2:
-        fig_konz = baue_konzentrations_chart(df)
-        if fig_konz is not None:
-            st.plotly_chart(fig_konz, use_container_width=True)
+        vol_fig = baue_volumenstrom_chart(df)
+        konz_fig = baue_konzentrations_chart(df)
+        if vol_fig is not None or konz_fig is not None:
+            col_vol, col_konz = st.columns(2)
+            if vol_fig is not None:
+                col_vol.plotly_chart(vol_fig, width="stretch")
+            if konz_fig is not None:
+                col_konz.plotly_chart(konz_fig, width="stretch")
+    else:
+        st.info("Keine Bilanzdaten verfügbar.")
 
 with tab_vergleich:
     if not vergleich_df.empty:
-        num_cols_v = [c for c in vergleich_df.columns if c not in ("Variante", "Status")]
-        st.dataframe(
-            format_dataframe(vergleich_df, num_cols_v, 2),
-            use_container_width=True,
+        vergleich_anzeige = format_dataframe(
+            vergleich_df,
+            ["Ausbeute (%)", "Produkt-TDS (mg/L)", "TDS-Rückhalt (%)",
+             "Sulfat-Rückhalt (%)", "Spez. Energie (kWh/m³)", "Stromkosten (€/m³)"],
+            stellen=2,
         )
-        fig_var = baue_varianten_chart(vergleich_df)
-        if fig_var is not None:
-            st.plotly_chart(fig_var, use_container_width=True)
-        st.download_button(
-            "Variantenvergleich als CSV herunterladen",
-            data=csv_export(vergleich_df),
-            file_name="variantenvergleich.csv",
-            mime="text/csv",
-        )
+        st.dataframe(vergleich_anzeige, width="stretch", hide_index=True)
+        st.caption("Gesamtrückhalt vom Rohwasser bis zum gemischten Produktwasser. "
+                   "Bei 0 mg/L im Rohwasser ist der jeweilige Rückhalt nicht definiert (–).")
+        st.subheader("Technologien und Gesamtergebnisse je Variante")
+        details = stufenvergleich(vergleich, vergleich_df)
+        zahlen = [c for c in details.columns if c not in ("Variante", "Stufe", "Status")]
+        ansicht = format_dataframe(details, zahlen, stellen=2)
+        gesamtzeilen = ansicht.index[ansicht["Stufe"] == "Gesamt"]
+        vergleich_anzeige = ansicht.style.set_properties(
+            subset=pd.IndexSlice[gesamtzeilen, :],
+            **{"background-color": "#E4F4F2", "color": "#124E52", "font-weight": "bold"})
+        st.dataframe(vergleich_anzeige, width="stretch", hide_index=True,
+                     height=38 + 35 * len(ansicht))
+        st.caption("Rückhalt je Stufe bezogen auf den jeweiligen Zulauf, gesamt auf das Rohwasser. "
+                   "SEC und Stromkosten je m³ Permeat oder Diluat, gesamt je m³ fertiges Produktwasser. "
+                   "Das NF-Permeat umfasst Rückführung und Produktanteil. "
+                   "Bei 0 mg/L im Zulauf ist der jeweilige Rückhalt nicht definiert (–).")
+        var_fig = baue_varianten_chart(vergleich_df)
+        if var_fig is not None:
+            st.plotly_chart(var_fig, width="stretch")
     else:
         st.info("Kein Variantenvergleich verfügbar.")
-
-with tab_stufen:
-    if not vergleich_df.empty and all(
-        name in vergleich and "df" in vergleich[name] and "kenn" in vergleich[name]
-        for name in vergleich_df[vergleich_df["Status"] == "OK"]["Variante"]
-    ):
-        try:
-            stufen_df = stufenvergleich(vergleich, vergleich_df)
-            num_cols_s = [
-                c for c in stufen_df.columns if c not in ("Variante", "Stufe", "Status")
-            ]
-            st.dataframe(
-                format_dataframe(stufen_df, num_cols_s, 2),
-                use_container_width=True,
-            )
-        except Exception as exc:
             st.info(f"Stufenvergleich nicht verfügbar: {exc}")
     else:
         st.info("Stufenanalyse erfordert vollständige Stoffströme und Leistungskennzahlen.")
