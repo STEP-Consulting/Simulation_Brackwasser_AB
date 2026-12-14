@@ -735,7 +735,7 @@ def baue_varianten_chart(vergleich_df):
             name="Ausbeute",
             x=ok_df["Variante"],
             y=ok_df["Ausbeute (%)"],
-            marker_color="#159D91",
+           marker_color="#397A9B",
             offsetgroup="ausbeute",
             hovertemplate=(
                 "%{x}<br>"
