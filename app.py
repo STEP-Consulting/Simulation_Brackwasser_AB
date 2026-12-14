@@ -215,14 +215,16 @@ def prozess_svg(res):
             text(x + 174, zeile, zahl, 17 if len(zahl) <= 8 else 14, 600, "end")
             text(x + 182, zeile, einheit, 16, farbe="#536877")
 
-    def stufe(x, y, name, beschreibung, info):
+    def stufe(x, y, name, beschreibung, info, zusatz=None):
         teile.append(
             f'<rect x="{x - 80}" y="{y - 45}" width="160" height="90" rx="8" '
             'fill="white" stroke="#151d22" stroke-width="1.8"/>'
         )
-        text(x, y - 20, name, 22, 700, "middle")
-        text(x, y + 4, beschreibung, 15, 400, "middle")
-        text(x, y + 26, info, 15, 400, "middle")
+        text(x, y - (29 if zusatz else 20), name, 22, 700, "middle")
+        text(x, y - 7 if zusatz else y + 4, beschreibung, 15, 400, "middle")
+        text(x, y + (12 if zusatz else 26), info, 15, 400, "middle")
+        if zusatz:
+            text(x, y + 31, zusatz, 15, 400, "middle")
 
     def leitung(pfad, gestrichelt=False):
         stil = ' stroke-dasharray="7 5"' if gestrichelt else ""
@@ -258,6 +260,7 @@ def prozess_svg(res):
             "NF",
             "Nanofiltration",
             f'Modul {p["nf_modul"]} · {fmt_de(p["p_nf"], 1)} bar',
+            "Ausbeute " + fmt_de(p["y_nf"], 0) + " %",
         )
         ende = 1090 if fcdi else 1306
         leitung(f"M794 413 V373 Q794 357 810 357 H{ende}")
